@@ -1,11 +1,20 @@
--- Database schema for Collaborator-Users-Portal
+-- =============================================================================
+-- UNVERIFIED DRAFT DATABASE SCHEMA — Collaborator-Users-Portal
+-- =============================================================================
+-- WARNING:
+-- This file is an UNVERIFIED DRAFT schema, NOT a tested database migration.
 --
--- Note:
--- The base table columns (id, username, email, password, role, profile_photo, bio, created_at)
--- come from the repository's original draft schema file.
--- The additional columns (profile_name, site_logo, site_title, site_discription) were inferred
--- statically from SQL queries in the PHP source code and have NOT been verified against a live
--- database instance. Confirm column names, lengths, and constraints before deploying.
+-- Provenance:
+--   - Base columns (id, username, email, password, role, profile_photo, bio,
+--     created_at) were preserved from the repository's original draft snippet
+--     (previously named `untitiled`).
+--   - Additional columns (profile_name, site_logo, site_title,
+--     site_discription) were inferred statically from SQL queries in the PHP
+--     source code and have NOT been verified against the original database.
+--
+-- Review and confirm table names, column names, data types, character limits,
+-- and constraints before applying this draft to any MySQL/MariaDB server.
+-- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS `user_portal_management`
     CHARACTER SET utf8mb4

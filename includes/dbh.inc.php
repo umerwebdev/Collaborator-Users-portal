@@ -16,8 +16,8 @@ $dbPass = (string) (env('DB_PASS', '') ?? '');
 $dbCharset = trim((string) (env('DB_CHARSET', 'utf8mb4') ?? 'utf8mb4'));
 
 $dbHost = $dbHost !== '' ? $dbHost : '127.0.0.1';
-$dbPort = $dbPort !== '' ? $dbPort : '3306';
-$dbCharset = $dbCharset !== '' ? $dbCharset : 'utf8mb4';
+$dbPort = ($dbPort !== '' && ctype_digit($dbPort)) ? $dbPort : '3306';
+$dbCharset = ($dbCharset !== '' && preg_match('/^[a-zA-Z0-9_]+$/', $dbCharset)) ? $dbCharset : 'utf8mb4';
 
 if ($dbName === '' || $dbUser === '') {
     error_log('Database configuration is incomplete. Check DB_NAME and DB_USER in environment variables.');

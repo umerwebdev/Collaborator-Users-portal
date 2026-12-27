@@ -15,13 +15,14 @@ require_valid_csrf();
 $siteTitle = trim((string) ($_POST['sitetitle'] ?? ''));
 
 try {
+    require_once __DIR__ . '/validation.inc.php';
     require_once __DIR__ . '/updatetitle_model.inc.php';
     require_once __DIR__ . '/updatetitle_contr.inc.php';
 
     $errors = [];
     if (site_title_empty($siteTitle)) {
         $errors['empty_site_title'] = 'Please enter a site title.';
-    } elseif (strlen($siteTitle) > 150) {
+    } elseif (text_length($siteTitle) > 150) {
         $errors['site_title_length'] = 'Site title must be 150 characters or fewer.';
     }
 

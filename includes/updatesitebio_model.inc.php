@@ -18,7 +18,7 @@ function update_bio(string $siteBio, PDO $pdo, int $profileId): void
 function display_site_bio(PDO $pdo, ?int $profileId = null): void
 {
     unset($profileId);
-    $stmt = $pdo->prepare('SELECT site_discription FROM site_users WHERE site_discription IS NOT NULL AND site_discription != "" LIMIT 1');
+    $stmt = $pdo->prepare("SELECT site_discription FROM site_users WHERE site_discription IS NOT NULL AND site_discription != '' LIMIT 1");
     $stmt->execute();
     $result = $stmt->fetch(PDO::FETCH_ASSOC);
     $siteBio = is_array($result) && isset($result['site_discription']) ? (string) $result['site_discription'] : '';

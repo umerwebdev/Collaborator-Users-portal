@@ -14,12 +14,13 @@ $profileBio = trim((string) ($_POST['bio'] ?? ''));
 
 try {
     require_once __DIR__ . '/dbh.inc.php';
+    require_once __DIR__ . '/validation.inc.php';
     require_once __DIR__ . '/submitprofile_contr.inc.php';
 
     $errors = [];
     if (check_bio_empty($profileBio)) {
         $errors['bio_empty'] = 'Please enter a bio before submitting.';
-    } elseif (strlen($profileBio) > 235) {
+    } elseif (text_length($profileBio) > 235) {
         $errors['bio_length'] = 'Bio must be 235 characters or fewer.';
     }
 

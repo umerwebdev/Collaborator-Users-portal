@@ -19,7 +19,7 @@ function update_title(string $siteTitle, PDO $pdo, int $profileId): void
 function display_site_title(PDO $pdo, ?int $profileId = null): void
 {
     unset($profileId);
-    $stmt = $pdo->prepare('SELECT site_title FROM site_users WHERE site_title IS NOT NULL AND site_title != "" LIMIT 1');
+    $stmt = $pdo->prepare("SELECT site_title FROM site_users WHERE site_title IS NOT NULL AND site_title != '' LIMIT 1");
     $stmt->execute();
     $result = $stmt->fetch(PDO::FETCH_ASSOC);
     $siteTitle = is_array($result) && isset($result['site_title']) ? (string) $result['site_title'] : 'Collaborator Users Portal';

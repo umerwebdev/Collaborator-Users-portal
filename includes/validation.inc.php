@@ -28,11 +28,27 @@ if (!function_exists('is_valid_email')) {
     }
 }
 
+if (!function_exists('text_length')) {
+    function text_length(string $value): int
+    {
+        if (function_exists('mb_strlen')) {
+            return mb_strlen($value, 'UTF-8');
+        }
+
+        $count = preg_match_all('/./u', $value);
+        return $count === false ? strlen($value) : $count;
+    }
+}
+
 if (!function_exists('is_valid_password')) {
     function is_valid_password(string $password): bool
     {
-        $length = strlen($password);
-        return $length >= 8 && $length <= 72;
+        // Reject NUL bytes and enforce >= 8 UTF-8 characters and <= 72 bytes (bcrypt truncation limit)
+        if (str_contains($password, "\0")) {
+            return false;
+        }
+
+        return text_length($password) >= 8 && strlen($password) <= 72;
     }
 }
 

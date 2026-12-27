@@ -2,36 +2,36 @@
 
 A standalone PHP, JavaScript, HTML, and CSS web application for managing portal users, user profiles, role-based collaboration workflows, and basic portal branding settings.
 
-> **Project Status:** This repository has undergone static security hardening, code cleanup, and documentation improvements, **but it has not been executed or tested end-to-end against a live PHP server or MySQL database**. It should **not** be treated as production-ready without thorough integration testing and environment verification.
+> **Current Project Status — Non-Operational / Unverified End-to-End:**
+> This application is **currently non-operational** and has **not** been executed, deployed, or verified end-to-end against a live PHP server or MySQL database. Recent work focused strictly on static security remediation, syntax validation (`php -l` and `node --check`), code cleanup, and repository documentation. Do **not** treat this project as working out of the box or production-ready without full runtime verification and database schema confirmation.
 
 ---
 
 ## Overview & Purpose
 
-Collaborator-Users-Portal provides a lightweight, framework-free user management portal backed by MySQL (via PDO). It addresses the need for a simple role-based directory where:
+Collaborator-Users-Portal is a lightweight, framework-free PHP/MySQL user management portal designed around three user roles:
 
-- Standard users can register, sign in, view the collaborator directory, search users by role, and manage their own profile and password.
-- Editors can add, edit, and remove non-administrator accounts.
-- Administrators can manage all collaborator accounts (including role assignments) and update portal-wide branding metadata (site title, description, and logo).
+- **Standard users (`user`):** Register, sign in, view the collaborator directory (usernames and roles, without exposing other users' email addresses), search collaborators by role, and manage their own profile, profile photo, and password.
+- **Editors (`editor`):** View collaborator emails and add, edit, or delete `editor` and `user` accounts while being restricted from modifying or creating `admin` accounts.
+- **Administrators (`admin`):** Manage all collaborator accounts (including `admin` role assignments) and update portal-wide branding metadata (site title, description, and logo).
 
 ---
 
 ## Features (Based on Current Source Code)
 
 - **Authentication & Sessions**
-  - User registration (`includes/signup.inc.php`) and sign-in (`includes/signin.inc.php`) with `password_hash()` / `password_verify()`.
-  - Session-based authentication with configurable inactivity expiration, periodic session ID regeneration, `HttpOnly` / `SameSite=Lax` cookie settings, and POST-only CSRF-protected logout (`includes/logout.inc.php`).
-  - Basic session-scoped failed sign-in throttling.
+  - Self-registration (`includes/signup.inc.php`) and sign-in (`includes/signin.inc.php`) using `password_hash(..., PASSWORD_DEFAULT)` and `password_verify()`.
+  - Password validation enforcing 8+ UTF-8 characters, a 72-byte ceiling (matching bcrypt's truncation limit), and NUL-byte rejection (`includes/validation.inc.php`).
+  - Centralized session initialization (`includes/configSessions.inc.php`) with server-side inactivity expiration, periodic session ID regeneration, session rotation on sign-in and password change, `HttpOnly` / `SameSite=Lax` cookies, and POST-only CSRF-protected logout (`includes/logout.inc.php`).
+  - Basic session-scoped failed sign-in attempt throttling.
 - **Role-Based Access Control (RBAC)**
-  - Three roles defined in the schema: `admin`, `editor`, and `user`.
-  - `user`: View user directory, search by role, update own profile details, profile photo, and password.
-  - `editor`: All `user` capabilities plus adding, editing, and deleting `editor` and `user` accounts (restricted from modifying or creating `admin` accounts).
-  - `admin`: Full user CRUD management (including `admin` role assignment) and access to website settings (`templates/managesite/managesite.inc.php`).
+  - Server-side role checks (`require_role()` in `includes/security.inc.php`) on all administrative, editor, and site-management endpoints.
+  - Role-based email privacy: `dashboard.php` and `templates/search.inc.php` expose email addresses only to `admin` and `editor` roles, omitting other users' emails for standard `user` accounts.
 - **User Profile Management** (`profilepage.php`)
   - Update display name (`profile_name`), personal bio (`bio`), profile photo (`forms/uplodeimg.inc.php`), and account password (`includes/updatepassword.inc.php`).
 - **Collaborator Directory & Search** (`dashboard.php`, `templates/search.inc.php`)
-  - Tabular user listing with role-aware edit/delete controls.
-  - Authenticated AJAX role search returning JSON results rendered via safe DOM methods (`searchform.js`).
+  - Tabular user listing with role-aware edit and POST-only delete controls.
+  - Authenticated AJAX role search returning JSON rendered via safe DOM methods (`textContent`, zero `innerHTML`) in `searchform.js`.
 - **Portal Branding Settings (Admin Only)** (`templates/managesite/managesite.inc.php`)
   - Upload portal logo (`forms/userportal_logo.inc.php`), update site title (`includes/updatetitle.inc.php`), and update site description (`includes/updatesitebio.inc.php`).
 
@@ -39,10 +39,11 @@ Collaborator-Users-Portal provides a lightweight, framework-free user management
 
 ## Technology Stack
 
-- **Backend:** Plain PHP (8.0+ recommended; uses typed properties/union types, `match`, `str_starts_with`, `PDO`, `fileinfo`, `session`)
+- **Backend:** Plain PHP (8.0+ required; uses union types, `match`, `str_starts_with`, `str_contains`, `PDO`, `fileinfo`, `session`, optional `mbstring`)
 - **Database:** MySQL / MariaDB (accessed via PHP `PDO` with prepared statements)
 - **Frontend:** Vanilla HTML5, CSS3 (`style.css`), and Vanilla JavaScript (`script.js`, `searchform.js`, `submitprofile.js`)
-- **Dependencies:** None (no framework, Composer packages, or npm build tooling)
+- **Dependencies:** None (no PHP framework, Composer packages, or npm build tooling)
+- **CI Checks:** Lightweight GitHub Actions syntax check workflow (`.github/workflows/syntax-check.yml`) running `php -l` and `node --check` only
 
 ---
 
@@ -50,6 +51,9 @@ Collaborator-Users-Portal provides a lightweight, framework-free user management
 
 ```text
 Collaborator-Users-Portal/
+├── .github/
+│   └── workflows/
+│       └── syntax-check.yml                   # Static PHP & JS syntax check workflow (no DB/deploy)
 ├── index.php                                  # Sign-in and sign-up entry page
 ├── dashboard.php                              # Authenticated collaborator directory & site banner
 ├── profilepage.php                            # Authenticated user profile & password settings
@@ -62,7 +66,7 @@ Collaborator-Users-Portal/
 ├── CONTRIBUTING.md                            # Contribution guidelines
 ├── SECURITY.md                                # Security policy & reporting instructions
 ├── database/
-│   └── schema.sql                             # Inferred MySQL schema (requires verification)
+│   └── schema.sql                             # Unverified draft MySQL schema inferred from source code
 ├── Crud/
 │   ├── deletecrud.inc.php                     # POST handler: delete user (admin/editor)
 │   ├── deletecrud_view.inc.php                # Delete error feedback helper
@@ -139,12 +143,15 @@ Collaborator-Users-Portal/
   - `pdo_mysql`
   - `fileinfo` (required for server-side MIME type verification on uploads)
   - `session`
+  - `mbstring` (recommended for multibyte UTF-8 length checks; falls back to UTF-8 regex when absent)
 - **MySQL 8.0+ or MariaDB 10.4+**
-- **Web server** capable of executing PHP (such as Apache with `mod_php` / PHP-FPM, Nginx + PHP-FPM, or PHP's built-in development server for local inspection)
+- **Web server** capable of executing PHP (such as Apache with `mod_php`/PHP-FPM or Nginx + PHP-FPM)
 
 ---
 
-## Installation & Configuration
+## Configuration & Database Setup (Reference Only)
+
+> **Important:** The steps below document how the codebase expects to be configured based on static inspection of the source files. Because the application is currently non-operational and untested end-to-end, following these steps does **not** guarantee a working runtime environment without further debugging and verification.
 
 1. **Clone the repository:**
    ```bash
@@ -152,50 +159,50 @@ Collaborator-Users-Portal/
    cd Collaborator-Users-Portal
    ```
 
-2. **Create your local environment file:**
+2. **Create a local `.env` file from the template:**
    ```bash
    cp .env.example .env
    ```
-   Edit `.env` and configure your database connection and application settings. Do **not** commit `.env` to Git (it is listed in `.gitignore`).
+   Edit `.env` with your environment-specific database settings. Never commit `.env` (it is ignored via `.gitignore`).
 
-3. **Create the database and table:**
-   Review [database/schema.sql](database/schema.sql) and confirm that its columns match your target database before importing it:
+3. **Review the unverified draft SQL schema before importing:**
+   [database/schema.sql](database/schema.sql) is an **unverified draft schema** reconstructed from the original partial SQL snippet and PHP queries—**not** a verified database migration. Confirm all column names, lengths, and constraints against your database before running:
    ```bash
    mysql -u <your_db_user> -p < database/schema.sql
    ```
-   > **Important:** Self-registration via `index.php` always assigns the `user` role. To access administrator features (`Add User` with `admin` role or `Manage Website`), you must manually promote an initial user account to `role = 'admin'` in the `site_users` table (needs confirmation/configuration during setup).
+   > **Admin account setup (requires confirmation):** Public registration on `index.php` always creates `user`-role accounts. Accessing `admin` features (`Add User` with admin privileges or `Manage Website`) requires manually assigning `role = 'admin'` to an account in `site_users`.
 
-4. **Ensure upload directory permissions:**
-   Verify that your PHP process user has write permission to the `Uploads/` directory and that your web server prevents script execution inside `Uploads/` (see [Security Considerations](#security-considerations)).
+4. **Upload directory permissions & server hardening:**
+   Ensure the PHP process can write to `Uploads/` and that your web server prevents script execution inside `Uploads/` (see [Security Considerations](#security-considerations)).
 
 ---
 
 ## Environment Variables
 
-All configurable settings are documented in [.env.example](.env.example):
+All supported variables are documented with placeholders in [.env.example](.env.example):
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `APP_BASE_PATH` | No | *(empty)* | URL path prefix if hosted under a subdirectory (for example, `/Collaborator-Users-Portal`). Leave empty when served from the document root. |
+| `APP_BASE_PATH` | No | *(empty)* | URL path prefix if hosted under a subdirectory (e.g. `/Collaborator-Users-Portal`). Leave empty when served from the document root. |
 | `APP_DEBUG` | No | `false` | Controls PHP `display_errors`. Keep `false` outside local debugging. |
 | `SESSION_LIFETIME` | No | `1800` | Session cookie lifetime and server-side inactivity timeout in seconds (minimum `300`). |
 | `APP_SESSION_SECURE` | No | *(auto-detected)* | Forces the `Secure` attribute on session cookies (`true` or `false`). When unset, auto-detects HTTPS. |
 | `APP_SESSION_DOMAIN` | No | *(empty)* | Optional cookie domain scope. Leave empty for host-only cookies. |
 | `MAX_UPLOAD_BYTES` | No | `2097152` | Maximum allowed uploaded image size in bytes (default 2 MB). |
 | `DB_HOST` | No | `127.0.0.1` | MySQL server hostname or IP address. |
-| `DB_PORT` | No | `3306` | MySQL server port. |
+| `DB_PORT` | No | `3306` | MySQL server port (digits only). |
 | `DB_NAME` | **Yes** | *(none)* | Target MySQL database name (e.g., `user_portal_management`). |
-| `DB_USER` | **Yes** | *(none)* | Least-privilege MySQL username (avoid using `root`). |
+| `DB_USER` | **Yes** | *(none)* | Least-privilege MySQL username (avoid `root`). |
 | `DB_PASS` | No | *(empty)* | Password for `DB_USER`. |
 | `DB_CHARSET` | No | `utf8mb4` | Character set for the PDO connection. |
 
 ---
 
-## Running Locally
+## Local Serving Notes
 
-The repository uses plain PHP files and does not require a build step. Once PHP and MySQL are configured and `.env` is populated, the application is designed to be served from a PHP-capable web server pointed at the repository root (for example, Apache DocumentRoot or `php -S 127.0.0.1:8000` with `APP_BASE_PATH=` empty).
+Because the repository consists of plain PHP files with no build step, the directory layout is structured to be served directly by a PHP-capable web server pointed at the repository root (such as Apache DocumentRoot or `php -S 127.0.0.1:8000` with `APP_BASE_PATH=` empty).
 
-> **Note:** End-to-end runtime execution has **not** been tested during the recent security and cleanup refactor. You should verify database schema compatibility, web server configuration, and user workflows locally before relying on any feature.
+> **Reminder:** Local startup and end-to-end workflows have **not** been tested. Expect to troubleshoot runtime or database schema discrepancies if you attempt to run the project.
 
 ---
 
@@ -204,26 +211,25 @@ The repository uses plain PHP files and does not require a build step. Once PHP 
 Key defensive controls implemented in the source code include:
 
 - **Prepared Statements:** Database queries use PDO prepared statements with `PDO::ATTR_EMULATE_PREPARES => false`.
-- **Password Hashing:** Passwords are hashed using `password_hash(..., PASSWORD_DEFAULT)` and verified with `password_verify()`.
-- **CSRF Protection:** All state-changing forms (including login, sign-up, profile updates, password changes, user CRUD, site settings, file uploads, and logout) include session-bound CSRF tokens validated with `hash_equals()`.
-- **Server-Side RBAC:** Administrative and editor endpoints validate the authenticated user's role from the database on every request and enforce strict role allowlists.
-- **Output Escaping & Safe DOM Rendering:** Server-rendered dynamic values are escaped via `htmlspecialchars(..., ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')`, and role search renders JSON responses using `textContent` rather than `innerHTML`.
-- **Hardened File Uploads:** Image uploads validate `is_uploaded_file()`, size limits, actual MIME type via `finfo`, image dimensions via `getimagesize()`, generate cryptographically random filenames, and include an Apache `Uploads/.htaccess` file blocking script execution.
-- **Security Headers:** Responses emit `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `Content-Security-Policy`.
+- **Password Hashing & Validation:** Passwords use `password_hash(..., PASSWORD_DEFAULT)` / `password_verify()`, reject NUL bytes, require at least 8 UTF-8 characters, and cap length at 72 bytes to avoid silent bcrypt truncation.
+- **CSRF Protection:** State-changing forms (sign-in, sign-up, profile updates, password changes, user CRUD, site settings, uploads, and logout) submit session-bound CSRF tokens validated with `hash_equals()`.
+- **Server-Side RBAC & Data Minimization:** Administrative and editor endpoints verify the user's current role from the database on each request; email addresses in the directory and role search are restricted to `admin` and `editor` roles.
+- **Output Escaping & Strict CSP:** Server-rendered dynamic output uses `htmlspecialchars(..., ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')`, `searchform.js` builds DOM nodes via `textContent` and CSS classes (no `innerHTML` or inline style mutations), and responses emit `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy`.
+- **Hardened File Uploads:** Uploads check `is_uploaded_file()`, size limits, `finfo` MIME detection, and `getimagesize()` (`image/jpeg` and `image/png` only), generate `random_bytes(16)` filenames, and include an Apache `Uploads/.htaccess` file blocking script execution.
 
-Additional deployment-level hardening is still required before exposing this application to a network (such as TLS/HTTPS, Nginx upload-directory execution blocking if not using Apache, moving uploads outside the webroot, and IP/account-level brute-force rate limiting). See [SECURITY.md](SECURITY.md) for details.
+Additional deployment-level hardening is mandatory before exposing this project to any network (TLS/HTTPS, Nginx upload execution rules if not using Apache, moving uploads outside the webroot, and IP/account-level brute-force rate limiting). See [SECURITY.md](SECURITY.md) for details.
 
 ---
 
 ## Project Limitations & Current Status
 
-- **Not End-to-End Tested:** The application has not been executed against a live PHP runtime or MySQL server as part of the recent audit and cleanup. Runtime behavior and SQL queries require verification.
-- **Schema Verification Needed:** The original repository included only a partial draft SQL snippet (previously named `untitiled`). Columns such as `profile_name`, `site_logo`, `site_title`, and `site_discription` were inferred from the PHP code and added to [database/schema.sql](database/schema.sql), but should be confirmed against any existing database.
-- **Legacy Global Site Settings Storage:** Global settings (`site_title` and `site_discription`) are stored directly on `site_users` rows rather than in a dedicated `site_settings` table. Updating them updates all rows in `site_users`. Refactoring this into a separate table is recommended in a future database migration.
-- **Legacy File Naming:** Some existing filenames (such as `forms/uplodeimg.inc.php` and the `site_discription` column) preserve original spellings to avoid breaking existing references or database columns.
-- **Session-Only Login Throttling:** Failed sign-in throttling is tracked per PHP session rather than by IP address or database record; production environments should add server/proxy-level rate limiting.
-- **Uploads Inside Webroot:** Uploaded images remain under `Uploads/` to preserve the existing architecture. Moving uploaded assets outside the webroot and serving them via an authenticated controller is recommended for production use.
-- **No Automated Test Suite:** The repository currently has no unit, integration, or browser tests.
+- **Non-Operational & Untested End-to-End:** The application has not been started, connected to MySQL, or tested end-to-end. Only static analysis and syntax validation (`php -l` and `node --check`) have been performed.
+- **Unverified Draft Schema:** [database/schema.sql](database/schema.sql) was inferred from the original partial SQL snippet and PHP queries (`profile_name`, `site_logo`, `site_title`, `site_discription`) and has not been validated against a live database.
+- **Legacy Global Site Settings Architecture:** Global portal metadata (`site_title` and `site_discription`) is stored directly on `site_users` rows rather than in a dedicated `site_settings` table. Updating either field runs `UPDATE site_users SET ...` across every user row. Migrating these fields into a separate `site_settings` table is recommended in a future schema revision.
+- **Session-Only Login Throttling:** Failed sign-in throttling is tracked per PHP session (`$_SESSION['login_attempts']`), which an attacker can bypass by discarding session cookies. Any future internet-facing deployment requires IP- and account-level rate limiting via a reverse proxy, WAF, or database/Redis store.
+- **Apache-Specific Upload Protection:** `Uploads/.htaccess` only applies to Apache servers with appropriate `AllowOverride` settings. Nginx and other servers ignore `.htaccess` and must explicitly disable PHP execution in `/Uploads/`, or uploads should be moved outside the webroot.
+- **Legacy File & Column Naming:** Original spellings such as `forms/uplodeimg.inc.php` and `site_discription` were preserved to avoid breaking existing links or database tables.
+- **No Automated Runtime Test Suite:** Only static PHP and JavaScript syntax checks are configured in CI; there are no unit, integration, or browser tests.
 
 ---
 
@@ -235,4 +241,4 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before
 
 ## License
 
-No `LICENSE` file is currently present in this repository, and the software license has not been confirmed. Until a license is explicitly added by the repository owner, all rights remain reserved and redistribution or reuse terms require confirmation from the maintainer.
+No `LICENSE` file is currently present in this repository, and the software license has not been confirmed. Until a license is explicitly added by the repository owner, all rights remain reserved and reuse terms require confirmation from the maintainer.

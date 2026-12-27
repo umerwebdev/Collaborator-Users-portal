@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/includes/configSessions.inc.php';
+send_security_headers(true);
 require_once __DIR__ . '/includes/signup_view.inc.php';
 require_once __DIR__ . '/includes/signin_view.inc.php';
 

@@ -282,6 +282,10 @@ header {
     overflow-y: auto;
 }
 
+#search-Results.is-visible {
+    display: block;
+}
+
 .collection {
     list-style: none;
     display: flex;

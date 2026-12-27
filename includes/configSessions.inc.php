@@ -45,9 +45,9 @@ if (session_status() === PHP_SESSION_NONE) {
 
 // Enforce server-side session inactivity timeout
 if (isset($_SESSION['last_activity']) && (time() - (int) $_SESSION['last_activity']) > $sessionLifetime) {
-    destroy_current_session();
-    session_start();
+    $_SESSION = [];
     session_regenerate_id(true);
+    $_SESSION['last_regeneration'] = time();
 }
 $_SESSION['last_activity'] = time();
 

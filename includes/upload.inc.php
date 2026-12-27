@@ -49,6 +49,11 @@ if (!function_exists('handle_image_upload')) {
             'image/png' => 'png',
         ];
 
+        if (!class_exists('finfo')) {
+            error_log('PHP fileinfo extension is required for secure upload MIME verification.');
+            return ['ok' => false, 'error' => 'File upload verification is currently unavailable.'];
+        }
+
         $finfo = new finfo(FILEINFO_MIME_TYPE);
         $detectedMime = $finfo->file($tmpPath);
         if (!is_string($detectedMime) || !array_key_exists($detectedMime, $allowedMimeToExt)) {

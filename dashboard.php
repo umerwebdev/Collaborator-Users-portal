@@ -18,7 +18,11 @@ $users = [];
 $tableError = null;
 
 try {
-    $stmt = $pdo->prepare('SELECT id, username, email, role, created_at FROM site_users ORDER BY id ASC');
+    // Restrict email visibility to administrative/editor roles for data minimization
+    $query = $canManageUsers
+        ? 'SELECT id, username, email, role, created_at FROM site_users ORDER BY id ASC'
+        : 'SELECT id, username, role, created_at FROM site_users ORDER BY id ASC';
+    $stmt = $pdo->prepare($query);
     $stmt->execute();
     $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
@@ -68,7 +72,9 @@ try {
                                     <tr>
                                         <th scope="col">ID</th>
                                         <th scope="col">Username</th>
-                                        <th scope="col">Email</th>
+                                        <?php if ($canManageUsers): ?>
+                                            <th scope="col">Email</th>
+                                        <?php endif; ?>
                                         <th scope="col">Created At</th>
                                         <th scope="col">Role</th>
                                         <?php if ($canManageUsers): ?>
@@ -86,7 +92,9 @@ try {
                                         <tr>
                                             <td><?= e((string) $rowId) ?></td>
                                             <td><?= e((string) $user['username']) ?></td>
-                                            <td><?= e((string) $user['email']) ?></td>
+                                            <?php if ($canManageUsers): ?>
+                                                <td><?= e((string) ($user['email'] ?? '')) ?></td>
+                                            <?php endif; ?>
                                             <td><?= e((string) $user['created_at']) ?></td>
                                             <td><?= e($rowRole) ?></td>
                                             <?php if ($canManageUsers): ?>

@@ -15,13 +15,14 @@ require_valid_csrf();
 $siteBio = trim((string) ($_POST['site_bio'] ?? ''));
 
 try {
+    require_once __DIR__ . '/validation.inc.php';
     require_once __DIR__ . '/updatesitebio_model.inc.php';
     require_once __DIR__ . '/updatesitebio_contr.inc.php';
 
     $errors = [];
     if (site_bio_empty($siteBio)) {
         $errors['empty_site_bio'] = 'Please enter a website description.';
-    } elseif (strlen($siteBio) > 300) {
+    } elseif (text_length($siteBio) > 300) {
         $errors['site_bio_length'] = 'Website description must be 300 characters or fewer.';
     }
 

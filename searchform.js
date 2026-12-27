@@ -10,14 +10,14 @@
 
         const clearResults = () => {
             searchResults.replaceChildren();
-            searchResults.style.display = 'none';
+            searchResults.classList.remove('is-visible');
         };
 
         const renderMessage = (text) => {
             const p = document.createElement('p');
             p.textContent = text;
             searchResults.replaceChildren(p);
-            searchResults.style.display = 'block';
+            searchResults.classList.add('is-visible');
         };
 
         const renderUsers = (users) => {
@@ -35,19 +35,23 @@
 
                 const usernameEl = document.createElement('p');
                 usernameEl.textContent = String(user.username ?? '');
+                item.appendChild(usernameEl);
 
-                const emailEl = document.createElement('p');
-                emailEl.textContent = String(user.email ?? '');
+                if (typeof user.email === 'string' && user.email !== '') {
+                    const emailEl = document.createElement('p');
+                    emailEl.textContent = user.email;
+                    item.appendChild(emailEl);
+                }
 
                 const roleEl = document.createElement('p');
                 roleEl.textContent = String(user.role ?? '');
+                item.appendChild(roleEl);
 
-                item.append(usernameEl, emailEl, roleEl);
                 list.appendChild(item);
             });
 
             searchResults.replaceChildren(list);
-            searchResults.style.display = 'block';
+            searchResults.classList.add('is-visible');
         };
 
         const runSearch = async (query) => {

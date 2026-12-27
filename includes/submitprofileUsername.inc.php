@@ -14,12 +14,13 @@ $bioUsername = trim((string) ($_POST['bioUsername'] ?? ''));
 
 try {
     require_once __DIR__ . '/dbh.inc.php';
+    require_once __DIR__ . '/validation.inc.php';
     require_once __DIR__ . '/submitprofileUsername_contr.inc.php';
 
     $errors = [];
     if (check_bioUsername_empty($bioUsername)) {
         $errors['bio_username_empty'] = 'Please enter a display name.';
-    } elseif (strlen($bioUsername) < 2 || strlen($bioUsername) > 50) {
+    } elseif (text_length($bioUsername) < 2 || text_length($bioUsername) > 50) {
         $errors['bio_username_length'] = 'Display name must be between 2 and 50 characters.';
     }
 
