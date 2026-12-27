@@ -33,13 +33,13 @@ if (!function_exists('handle_image_upload')) {
         }
 
         $tmpPath = (string) ($file['tmp_name'] ?? '');
-        $fileSize = (int) ($file['size'] ?? 0);
 
         if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
             return ['ok' => false, 'error' => 'Invalid file upload request.'];
         }
 
-        if ($fileSize <= 0 || $fileSize > $maxBytes) {
+        $actualSize = @filesize($tmpPath);
+        if ($actualSize === false || $actualSize <= 0 || $actualSize > $maxBytes) {
             $maxMb = round($maxBytes / (1024 * 1024), 2);
             return ['ok' => false, 'error' => "Image must be smaller than {$maxMb} MB."];
         }

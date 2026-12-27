@@ -20,8 +20,8 @@ if (!function_exists('send_security_headers')) {
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
         header(
-            "Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; "
-            . "script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
+            "Content-Security-Policy: default-src 'self'; img-src 'self'; style-src 'self'; "
+            . "script-src 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
         );
 
         if ($noStore) {
@@ -41,7 +41,7 @@ if (!function_exists('e')) {
 if (!function_exists('redirect_to')) {
     function redirect_to(string $relativePath): void
     {
-        $sanitized = str_replace(["\r", "\n"], '', $relativePath);
+        $sanitized = str_replace(["\r", "\n", "\0", '\\'], '', $relativePath);
         header('Location: ' . app_url($sanitized));
         exit;
     }
@@ -82,6 +82,7 @@ if (!function_exists('require_valid_csrf')) {
         $submittedToken = $_POST['csrf_token'] ?? null;
         if (!is_string($submittedToken) || !verify_csrf_token($submittedToken)) {
             http_response_code(403);
+            header('Content-Type: text/plain; charset=UTF-8');
             exit('Invalid or expired security token. Please refresh the page and try again.');
         }
     }
@@ -184,6 +185,7 @@ if (!function_exists('require_role')) {
         if (!in_array($role, $allowedRoles, true)) {
             if ($fallbackPath === '') {
                 http_response_code(403);
+                header('Content-Type: text/plain; charset=UTF-8');
                 exit('Forbidden: insufficient permissions.');
             }
 
@@ -237,6 +239,16 @@ if (!function_exists('safe_upload_url')) {
 
         $filename = basename(str_replace('\\', '/', trim($storedPath)));
         if (!preg_match('/^[a-zA-Z0-9._-]+\.(jpg|jpeg|png)$/i', $filename)) {
+            return null;
+        }
+
+        $uploadDir = realpath(dirname(__DIR__) . '/Uploads');
+        if ($uploadDir === false) {
+            return null;
+        }
+
+        $candidate = realpath($uploadDir . DIRECTORY_SEPARATOR . $filename);
+        if ($candidate === false || !str_starts_with($candidate, $uploadDir . DIRECTORY_SEPARATOR) || !is_file($candidate)) {
             return null;
         }
 

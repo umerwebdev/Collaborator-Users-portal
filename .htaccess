@@ -1,0 +1,29 @@
+# Apache security configuration for Collaborator-Users-Portal
+# Note: Non-Apache servers (such as Nginx) ignore .htaccess files and must
+# configure equivalent rules in the server configuration.
+
+Options -Indexes -ExecCGI
+
+# Block direct HTTP access to hidden dotfiles (.env, .git, .htaccess, etc.)
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Block direct HTTP access to SQL schema files and Markdown docs if deployed
+<FilesMatch "\.(?i:sql|bak|tmp|log|dump|bundle)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct HTTP access to internal repository directories
+    RewriteRule ^(?:\.git|\.github|database)(?:/|$) - [F,L,NC]
+
+    # Allow only JPEG/PNG static files inside Uploads/ and block script execution
+    RewriteRule ^Uploads/(?!.+\.(?:jpe?g|png)$).+$ - [F,L,NC]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>

@@ -63,6 +63,7 @@ Collaborator-Users-Portal/
 ├── style.css                                  # Application stylesheet
 ├── .env.example                               # Template environment configuration (placeholders only)
 ├── .gitignore                                 # Git ignore rules
+├── .htaccess                                  # Apache hardening rules (blocks dotfiles, database/, script execution in Uploads/)
 ├── CONTRIBUTING.md                            # Contribution guidelines
 ├── SECURITY.md                                # Security policy & reporting instructions
 ├── database/
@@ -130,8 +131,7 @@ Collaborator-Users-Portal/
 │   └── managesite/
 │       └── managesite.inc.php                 # Admin website settings page
 └── Uploads/
-    ├── .htaccess                              # Apache rules disabling script execution & directory listing
-    └── .gitkeep                               # Preserves uploads directory in Git
+    └── .gitkeep                               # Preserves empty uploads directory in Git (no images stored in repo)
 ```
 
 ---
@@ -215,7 +215,7 @@ Key defensive controls implemented in the source code include:
 - **CSRF Protection:** State-changing forms (sign-in, sign-up, profile updates, password changes, user CRUD, site settings, uploads, and logout) submit session-bound CSRF tokens validated with `hash_equals()`.
 - **Server-Side RBAC & Data Minimization:** Administrative and editor endpoints verify the user's current role from the database on each request; email addresses in the directory and role search are restricted to `admin` and `editor` roles.
 - **Output Escaping & Strict CSP:** Server-rendered dynamic output uses `htmlspecialchars(..., ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')`, `searchform.js` builds DOM nodes via `textContent` and CSS classes (no `innerHTML` or inline style mutations), and responses emit `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy`.
-- **Hardened File Uploads:** Uploads check `is_uploaded_file()`, size limits, `finfo` MIME detection, and `getimagesize()` (`image/jpeg` and `image/png` only), generate `random_bytes(16)` filenames, and include an Apache `Uploads/.htaccess` file blocking script execution.
+- **Hardened File Uploads:** Uploads check `is_uploaded_file()`, actual file size limits, `finfo` MIME detection, and `getimagesize()` (`image/jpeg` and `image/png` only), generate `random_bytes(16)` filenames, and pair with a root Apache `.htaccess` blocking dotfiles, `database/`, and non-image execution inside `Uploads/`.
 
 Additional deployment-level hardening is mandatory before exposing this project to any network (TLS/HTTPS, Nginx upload execution rules if not using Apache, moving uploads outside the webroot, and IP/account-level brute-force rate limiting). See [SECURITY.md](SECURITY.md) for details.
 
@@ -227,7 +227,7 @@ Additional deployment-level hardening is mandatory before exposing this project 
 - **Unverified Draft Schema:** [database/schema.sql](database/schema.sql) was inferred from the original partial SQL snippet and PHP queries (`profile_name`, `site_logo`, `site_title`, `site_discription`) and has not been validated against a live database.
 - **Legacy Global Site Settings Architecture:** Global portal metadata (`site_title` and `site_discription`) is stored directly on `site_users` rows rather than in a dedicated `site_settings` table. Updating either field runs `UPDATE site_users SET ...` across every user row. Migrating these fields into a separate `site_settings` table is recommended in a future schema revision.
 - **Session-Only Login Throttling:** Failed sign-in throttling is tracked per PHP session (`$_SESSION['login_attempts']`), which an attacker can bypass by discarding session cookies. Any future internet-facing deployment requires IP- and account-level rate limiting via a reverse proxy, WAF, or database/Redis store.
-- **Apache-Specific Upload Protection:** `Uploads/.htaccess` only applies to Apache servers with appropriate `AllowOverride` settings. Nginx and other servers ignore `.htaccess` and must explicitly disable PHP execution in `/Uploads/`, or uploads should be moved outside the webroot.
+- **Apache-Specific Upload & Directory Protection:** The root `.htaccess` only applies to Apache servers with `mod_rewrite` and appropriate `AllowOverride` settings. Nginx and other servers ignore `.htaccess` and must explicitly block `.env`, `.git/`, `database/`, and PHP execution in `/Uploads/`, or uploads should be moved outside the webroot.
 - **Legacy File & Column Naming:** Original spellings such as `forms/uplodeimg.inc.php` and `site_discription` were preserved to avoid breaking existing links or database tables.
 - **No Automated Runtime Test Suite:** Only static PHP and JavaScript syntax checks are configured in CI; there are no unit, integration, or browser tests.
 

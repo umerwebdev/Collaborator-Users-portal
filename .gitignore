@@ -3,17 +3,17 @@
 .env.*
 !.env.example
 
-# User-uploaded runtime assets (keep directory and Apache protection rules)
+# User-uploaded runtime assets (keep directory tracked via .gitkeep only)
 Uploads/*
 !Uploads/.gitkeep
-!Uploads/.htaccess
 
-# Database dumps and backups
+# Database dumps, backups, and Git bundles
 *.sql.gz
 *.sql.bak
 *.dump
 *.bak
 *.tmp
+*.bundle
 
 # Logs and cache
 *.log
