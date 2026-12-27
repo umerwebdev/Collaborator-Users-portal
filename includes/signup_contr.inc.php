@@ -1,41 +1,14 @@
 <?php
-function input_fields_empty(string $username, string $password, string $email){
-    if(empty($username)||empty($email)||empty($password)){
-        return true;
-    }
-    else{
-        return false;
-    }
-};
+declare(strict_types=1);
 
-function isValidUsername(string $username) {
-    return preg_match('/^[a-zA-Z0-9_.]{3,20}$/', $username);
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
 }
 
-function username_invalid(string $username) {
-    return !isValidUsername($username);
-}
+require_once __DIR__ . '/validation.inc.php';
 
-function email_valid(string  $email){
-    if($email && !filter_var($email , FILTER_VALIDATE_EMAIL)){
-        return true;
-    }else {
-        return false ;
-    }
-}
-
-
-function username_taken(object $pdo, string  $username){
-    if(get_username( $pdo,   $username)){
-       return  true;
-    }else {
-        return false ;
-    }
-}
-function email_already_taken(object $pdo, string  $email){
-    if(get_email( $pdo,   $email)){
-       return  true;
-    }else {
-        return false ;
-    }
+function signup_input_fields_empty(string $username, string $email, string $password): bool
+{
+    return $username === '' || $email === '' || $password === '';
 }

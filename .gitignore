@@ -1,0 +1,40 @@
+# Environment configuration
+.env
+.env.*
+!.env.example
+
+# User-uploaded runtime assets (keep directory and Apache protection rules)
+Uploads/*
+!Uploads/.gitkeep
+!Uploads/.htaccess
+
+# Database dumps and backups
+*.sql.gz
+*.sql.bak
+*.dump
+*.bak
+*.tmp
+
+# Logs and cache
+*.log
+logs/
+cache/
+tmp/
+
+# Dependencies (if added later)
+vendor/
+node_modules/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.settings/
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+Desktop.ini

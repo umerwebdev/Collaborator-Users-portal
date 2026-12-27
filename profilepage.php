@@ -1,142 +1,196 @@
- <?php
- require_once 'includes/dbh.inc.php';
- require_once 'includes/configSessions.inc.php';
- require_once 'includes/submitprofile_model.inc.php';
- require_once 'includes/submitprofile_view.inc.php';
- require_once 'includes/submitprofileUsername_view.inc.php';
- require_once 'includes/submitprofileUsername_model.inc.php';
- require_once 'includes/updatepassword.inc.php';
- require_once 'includes/updatepassword_view.inc.php';
- if(!isset($_SESSION['user_id'])){
-     header('location: /index.php');
-     exit;
- }
-?> 
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/includes/configSessions.inc.php';
+send_security_headers(true);
+require_once __DIR__ . '/includes/dbh.inc.php';
+require_once __DIR__ . '/includes/submitprofile_model.inc.php';
+require_once __DIR__ . '/includes/submitprofile_view.inc.php';
+require_once __DIR__ . '/includes/submitprofileUsername_view.inc.php';
+require_once __DIR__ . '/includes/submitprofileUsername_model.inc.php';
+require_once __DIR__ . '/includes/updatepassword_view.inc.php';
+
+$actor = require_role($pdo, ['admin', 'editor', 'user'], 'index.php');
+$profileId = $actor['id'];
+$currentRole = $actor['role'];
+
+try {
+    $stmt = $pdo->prepare(
+        'SELECT username, profile_name, email, role, bio, profile_photo, created_at '
+        . 'FROM site_users WHERE id = :id LIMIT 1'
+    );
+    $stmt->bindValue(':id', $profileId, PDO::PARAM_INT);
+    $stmt->execute();
+    $user = $stmt->fetch(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('Profile page query failed: ' . $e->getMessage());
+    http_response_code(500);
+    exit('Unable to load profile details right now.');
+}
+
+if (!is_array($user)) {
+    destroy_current_session();
+    redirect_to('index.php');
+}
+
+$bioRole = (string) ($user['role'] ?? '');
+$email = (string) ($user['email'] ?? '');
+$createdAt = (string) ($user['created_at'] ?? '');
+$displayName = (string) (($user['profile_name'] ?? '') !== '' ? $user['profile_name'] : ($user['username'] ?? ''));
+$currentBio = (string) ($user['bio'] ?? '');
+$profileImageUrl = safe_upload_url(isset($user['profile_photo']) ? (string) $user['profile_photo'] : null);
+
+$uploadErrors = $_SESSION['upload_errors'] ?? [];
+$uploadSuccess = $_SESSION['upload_success'] ?? null;
+unset($_SESSION['upload_errors'], $_SESSION['upload_success']);
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Profile | Collaborator Users Portal</title>
+    <link rel="stylesheet" href="<?= e(app_url('style.css')) ?>">
 </head>
 <body>
-    <?php 
-    // global $biorole;
-    // global $createdAt;
-    // global $email;
-
-    include './templates/header.php';
-        $profileId=$_SESSION['user_id'];
-        $query='SELECT email,role,created_at FROM site_users WHERE id=:id;';
-        $stmt=$pdo->prepare($query);
-        $stmt->bindParam(':id',$profileId);
-        $stmt->execute();
-        $results=$stmt->fetch(PDO::FETCH_ASSOC);
-        // print_r($results);
-        $biorole=$results['role'];
-        $email=$results['email'];
-        $createdAt=$results['created_at'];
-    ?>
-    <section class="profile-page-section">
-        <div class="container">
-        <div class="profile-page-wrapper">
-            <div class="profile-section">
-                <div class="profile-photo">
-                    <?php
-                    $profileid = $_SESSION['user_id'];
-                    $query = 'SELECT profile_photo FROM site_users  WHERE id=:id ;';
-                    $stmt=$pdo->prepare($query);
-                    $stmt->bindParam(':id',$profileid);
-                    $stmt->execute();
-                    $fetchprofileimg=$stmt->fetch(PDO::FETCH_ASSOC);
-                    $porfileimgcode=$fetchprofileimg['profile_photo'];
-                    $profileimg=substr($porfileimgcode,3);
-                   echo '<img src="' .$profileimg .'" alt="porfile-img" class="profile-img-dynamic">';
-                    ?>
-                </div>
-                <div class="profile-uplode-btn">
-                 <label class="circle-upload" title="Edit Profile Image">
-  <form id="uploadForm" action="forms/uplodeimg.inc.php" method="post" enctype="multipart/form-data">
-    <input id="fileInput" type="file" name="profileImage" hidden>
-  </form>
-  <span class="icon" onclick="document.getElementById('fileInput').click()">&#9998;</span>
-</label>
-                </div>
-                <div class="username">
-                   <?php
-                   display_bioUsername();
-                   ?>
-                </div>
-                <div class="profile-section-realtime-bio">
-                    <?php
-                    display_bio();
-                    ?>
-                </div>
-            </div>
-            <div class="profile-bio-section">
-                <div class="profile-bio-section-tabs">
-                    <div class="profile-section-overview-tab">
-                        <p>Overview</p>
-                    </div>
-                </div>
-                <div class="profile-section-tab-content">
-                    <div class="profile-section-overview">
-                        <div class="profile-section-main-overview">
-                            <div class="profile-username">
-                                <form action="includes/submitprofileUsername.inc.php" method="post">
-
-                                    <input type="text" id="profile-name" name="bioUsername" placeholder="Update bioUsername">
-                                    <button>Update Username</button>
-                                </form>
-                                <?php
-                                submitProfileUsername_errors();
-                                ?>
-                            </div>
-                            <h3>Overview</h3>
-                            <form action="includes/submitprofile.inc.php" method="post">
-                              <textarea name="bio" placeholder="Bio" rows="5" cols="50" maxlength=235 ></textarea>
-                                <button>Update Bio</button>
+    <?php include __DIR__ . '/templates/header.php'; ?>
+    <main>
+        <section class="profile-page-section">
+            <div class="container">
+                <div class="profile-page-wrapper">
+                    <div class="profile-section">
+                        <div class="profile-photo">
+                            <?php if ($profileImageUrl !== null): ?>
+                                <img src="<?= e($profileImageUrl) ?>" alt="User profile photo" class="profile-img-dynamic">
+                            <?php else: ?>
+                                <span class="profile-photo-placeholder" aria-label="No profile photo uploaded">No Photo</span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="profile-upload-btn">
+                            <form id="uploadForm" action="<?= e(app_url('forms/uplodeimg.inc.php')) ?>" method="post" enctype="multipart/form-data">
+                                <?= csrf_field() ?>
+                                <input id="fileInput" type="file" name="profileImage" accept="image/jpeg,image/png" class="sr-only">
+                                <label for="fileInput" class="circle-upload" title="Edit Profile Image" aria-label="Edit Profile Image">
+                                    <span class="icon" aria-hidden="true">&#9998;</span>
+                                </label>
                             </form>
-                            <?php
-                            submitProfile_errors();
-                            ?>
-                            <div class="user-role">
-                                <h3>Role: </h3>
-                                <?php
-                                echo '<p>'.$biorole.'</p>';
-                                ?>
-                            </div>
+                        </div>
+                        <?php if (is_array($uploadErrors)): ?>
+                            <?php foreach ($uploadErrors as $error): ?>
+                                <p class="signup-errors" role="alert"><?= e((string) $error) ?></p>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                        <?php if (is_string($uploadSuccess) && $uploadSuccess !== ''): ?>
+                            <p class="signup-succesfull" role="status"><?= e($uploadSuccess) ?></p>
+                        <?php endif; ?>
+                        <div class="username">
+                            <?php display_bioUsername($displayName); ?>
+                        </div>
+                        <div class="profile-section-realtime-bio">
+                            <?php display_bio($currentBio); ?>
+                        </div>
+                    </div>
 
-                            <div class="profile-creation-date">
-                                <h3>Created At: </h3><?php
-                               echo  '<p>'.$createdAt.'</p>';
-                                ?>
+                    <div class="profile-bio-section">
+                        <div class="profile-bio-section-tabs">
+                            <div class="profile-section-overview-tab">
+                                <p>Overview</p>
                             </div>
-                            <div class="user-email">
-                                <h3>Email:</h3><?php
-                                echo '<p>'.$email.'</p>';
-                                ?>
-                            </div>
-                             <div class="profile-username">
-                                <h3>Update Password</h3>
-                                <form action="includes/updatepassword.inc.php" method="post">
-                                    <input type="text" name="currentpassword" placeholder="Current Password">
-                                    <input type="text" name="updatePassword" placeholder="New Password">
-                                    <button>Update Password</button>
-                                </form>
-                                <?php
-                              display_passsword_errors();
-                                ?>
+                        </div>
+                        <div class="profile-section-tab-content">
+                            <div class="profile-section-overview">
+                                <div class="profile-section-main-overview">
+                                    <div class="profile-username">
+                                        <h2>Display Name</h2>
+                                        <form action="<?= e(app_url('includes/submitprofileUsername.inc.php')) ?>" method="post">
+                                            <?= csrf_field() ?>
+                                            <label for="profile-name" class="sr-only">Display Name</label>
+                                            <input
+                                                type="text"
+                                                id="profile-name"
+                                                name="bioUsername"
+                                                placeholder="Update display name"
+                                                required
+                                                minlength="2"
+                                                maxlength="50"
+                                                value="<?= e($displayName) ?>"
+                                            >
+                                            <button type="submit">Update Name</button>
+                                        </form>
+                                        <?php submitProfileUsername_errors(); ?>
+                                    </div>
+
+                                    <div class="profile-bio-form">
+                                        <h2>Bio</h2>
+                                        <form action="<?= e(app_url('includes/submitprofile.inc.php')) ?>" method="post">
+                                            <?= csrf_field() ?>
+                                            <label for="profile-bio" class="sr-only">Bio</label>
+                                            <textarea
+                                                id="profile-bio"
+                                                name="bio"
+                                                placeholder="Write a short bio"
+                                                rows="5"
+                                                cols="50"
+                                                maxlength="235"
+                                                required
+                                            ><?= e($currentBio) ?></textarea>
+                                            <button type="submit">Update Bio</button>
+                                        </form>
+                                        <?php submitProfile_errors(); ?>
+                                    </div>
+
+                                    <div class="user-role">
+                                        <h3>Role:</h3>
+                                        <p><?= e($bioRole) ?></p>
+                                    </div>
+
+                                    <div class="profile-creation-date">
+                                        <h3>Created At:</h3>
+                                        <p><?= e($createdAt) ?></p>
+                                    </div>
+
+                                    <div class="user-email">
+                                        <h3>Email:</h3>
+                                        <p><?= e($email) ?></p>
+                                    </div>
+
+                                    <div class="profile-username">
+                                        <h2>Update Password</h2>
+                                        <form action="<?= e(app_url('includes/updatepassword.inc.php')) ?>" method="post">
+                                            <?= csrf_field() ?>
+                                            <label for="current-password" class="sr-only">Current Password</label>
+                                            <input
+                                                type="password"
+                                                id="current-password"
+                                                name="currentpassword"
+                                                placeholder="Current Password"
+                                                required
+                                                autocomplete="current-password"
+                                            >
+                                            <label for="new-password" class="sr-only">New Password</label>
+                                            <input
+                                                type="password"
+                                                id="new-password"
+                                                name="updatePassword"
+                                                placeholder="New Password (min. 8 characters)"
+                                                required
+                                                minlength="8"
+                                                maxlength="72"
+                                                autocomplete="new-password"
+                                            >
+                                            <button type="submit">Update Password</button>
+                                        </form>
+                                        <?php display_password_errors(); ?>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-        </div>
-    </section>
-        <?php include './templates/footer.php';?>
-
-    <script src="submitprofile.js"></script>
+        </section>
+    </main>
+    <?php include __DIR__ . '/templates/footer.php'; ?>
+    <script src="<?= e(app_url('submitprofile.js')) ?>"></script>
 </body>
 </html>

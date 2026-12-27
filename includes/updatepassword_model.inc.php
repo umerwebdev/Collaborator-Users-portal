@@ -1,17 +1,21 @@
 <?php
-session_start();
-function get_current_password($pdo ,$currentPassword){
-    $profileId=$_SESSION['user_id'];
-    $query='SELECT password FROM site_users WHERE id=:id;';
-    $stmt=$pdo->prepare($query);
-    $stmt->bindparam(':id',$profileId);
+declare(strict_types=1);
+
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+function verify_current_password(PDO $pdo, int $profileId, string $currentPassword): bool
+{
+    $stmt = $pdo->prepare('SELECT password FROM site_users WHERE id = :id LIMIT 1');
+    $stmt->bindValue(':id', $profileId, PDO::PARAM_INT);
     $stmt->execute();
-    $results=$stmt->fetch(PDO::FETCH_ASSOC);
-    $storePssword=$results['password'];
-    if(password_verify($currentPassword ,$storePssword)){
-        return true;
-    }else{
+    $result = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!is_array($result) || empty($result['password'])) {
         return false;
-        echo $currentPassword;
     }
+
+    return password_verify($currentPassword, (string) $result['password']);
 }

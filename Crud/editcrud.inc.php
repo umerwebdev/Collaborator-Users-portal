@@ -1,90 +1,105 @@
 <?php
-include_once '../includes/dbh.inc.php';
-session_start();
-$profileid = $_SESSION['user_id'];
-$updateCrudUserid = $_GET['id'];
-echo $updateCrudUserid;
-echo '<br>';
-echo $profileid;
-$errorsupdate = [];
-include_once 'editcrudOperations_model.inc.php';
-include_once '../Crud/editcrudOperations_view.inc.php';
-$query = 'SELECT role FROM site_users WHERE id=:id;';
-$stmt = $pdo->prepare($query);
-$stmt->bindParam(':id', $profileid);
-$stmt->execute();
-$result = $stmt->fetch(PDO::FETCH_ASSOC);
-$currentrole = $result['role'];
-echo $currentrole;
-$query = 'SELECT role FROM site_users WHERE id=:id;';
-$stmt = $pdo->prepare($query);
-$stmt->bindParam(':id', $updateCrudUserid);
-$stmt->execute();
-$result = $stmt->fetch(PDO::FETCH_ASSOC);
-$updateCruduser = $result['role'];
-echo $updateCruduser;
-if ($currentrole === 'editor' && $updateCruduser === 'admin') {
-   $errorsupdate['admin_remove'] = "you are an editor and trying to edit an Admin";
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/includes/configSessions.inc.php';
+send_security_headers(true);
+require_once dirname(__DIR__) . '/includes/dbh.inc.php';
+require_once dirname(__DIR__) . '/includes/validation.inc.php';
+
+$actor = require_role($pdo, ['admin', 'editor']);
+$currentRole = $actor['role'];
+
+$targetUserId = validate_positive_int($_GET['id'] ?? null);
+if ($targetUserId === null) {
+    $_SESSION['flash_errors'] = ['Invalid user identifier.'];
+    redirect_to('dashboard.php');
 }
-if ($errorsupdate) {
-   $_SESSION['editor_remove'] = $errorsupdate;
-   header('Location: ../dashboard.php');
-   die();
+
+try {
+    $stmt = $pdo->prepare('SELECT id, username, role FROM site_users WHERE id = :id LIMIT 1');
+    $stmt->bindValue(':id', $targetUserId, PDO::PARAM_INT);
+    $stmt->execute();
+    $targetUser = $stmt->fetch(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('Failed to load user for edit: ' . $e->getMessage());
+    $_SESSION['flash_errors'] = ['Unable to load user details right now.'];
+    redirect_to('dashboard.php');
 }
-$query = 'SELECT id,username,password,role FROM site_users WHERE id=:id;';
-$stmt = $pdo->prepare($query);
-$stmt->bindParam(':id', $updateCrudUserid);
-$stmt->execute();
-$results = $stmt->fetch(PDO::FETCH_ASSOC);
+
+if (!is_array($targetUser)) {
+    $_SESSION['flash_errors'] = ['The requested user does not exist.'];
+    redirect_to('dashboard.php');
+}
+
+if (!can_manage_target_role($currentRole, (string) $targetUser['role'])) {
+    $_SESSION['editor_remove'] = ['admin_edit' => 'Editors are not permitted to edit administrator accounts.'];
+    redirect_to('dashboard.php');
+}
+
+$assignableRoles = allowed_roles_for_actor($currentRole);
+$editErrors = $_SESSION['edit_user_errors'] ?? [];
+unset($_SESSION['edit_user_errors']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
-   <meta charset="UTF-8">
-   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-   <title>Document</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit User | Collaborator Users Portal</title>
+    <link rel="stylesheet" href="<?= e(app_url('style.css')) ?>">
 </head>
 <body>
-   <section>
-    <div class="container">
-      <div class="update-form-wrapper">
-        <form action="editcrudOperations_model.inc.php" method="post">
-          
-          <input type="hidden" name="id" value="<?= htmlspecialchars($results['id']) ?>">
-          <div>
-            <label>Username</label>
-            <input type="text" placeholder="Username" name="username" value="<?= htmlspecialchars($results['username']) ?>">
-          </div>
+    <?php include_once dirname(__DIR__) . '/templates/header.php'; ?>
+    <main>
+        <section class="add-user">
+            <div class="container">
+                <div class="update-form-wrapper add-user-wrapper">
+                    <h1>Edit User</h1>
+                    <form action="<?= e(app_url('Crud/editcrudOperations_model.inc.php')) ?>" method="post" class="add-user-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="id" value="<?= e((string) $targetUser['id']) ?>">
 
-          <div>
-            <label>Role</label>
-            <select name="role">
-              <option value="editor" <?= $results['role'] === 'editor' ? 'selected' : '' ?>>Editor</option>
-              <option value="user" <?= $results['role'] === 'user' ? 'selected' : '' ?>>User</option>
-            </select>
-          </div>
+                        <div class="form-group">
+                            <label for="edit-username">Username</label>
+                            <input
+                                type="text"
+                                id="edit-username"
+                                name="username"
+                                placeholder="Username"
+                                required
+                                minlength="3"
+                                maxlength="20"
+                                pattern="[A-Za-z0-9_.]+"
+                                value="<?= e((string) $targetUser['username']) ?>"
+                            >
+                        </div>
 
-          <button type="submit">Submit</button>
-        </form>
-      </div>
-    </div>
-  </section>
-  <?php
-  if(isset($_GET['updation'])&&$_GET['updation']==='failed'){
-   echo '<div>';
-        echo '<p>Please fill all of the fields</p>';
-        echo '<div>';
-}
-if(isset($_GET['updation'])&&$_GET['updation']==='success'){
-    echo "<script>
-        alert('User updated successfully! PLease Click OK!!');
-        window.location.href = '../dashboard.php';
-    </script>";
-    exit;
-}
+                        <div class="form-group">
+                            <label for="edit-role">Role</label>
+                            <select id="edit-role" name="role" required>
+                                <?php foreach ($assignableRoles as $roleOption): ?>
+                                    <option value="<?= e($roleOption) ?>" <?= $targetUser['role'] === $roleOption ? 'selected' : '' ?>>
+                                        <?= e(ucfirst($roleOption)) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
 
-?>
+                        <div class="form-actions">
+                            <button type="submit">Save Changes</button>
+                            <a href="<?= e(app_url('dashboard.php')) ?>" class="btn-secondary">Cancel</a>
+                        </div>
+                    </form>
 
+                    <?php if (is_array($editErrors)): ?>
+                        <?php foreach ($editErrors as $error): ?>
+                            <p class="signup-errors" role="alert"><?= e((string) $error) ?></p>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </section>
+    </main>
+    <?php include_once dirname(__DIR__) . '/templates/footer.php'; ?>
 </body>
 </html>
-

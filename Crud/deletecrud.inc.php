@@ -1,41 +1,58 @@
 <?php
-include_once '../includes/dbh.inc.php';
-session_start();
-$profileid = $_SESSION['user_id'];
-$updateCrudUserid = $_GET['id'];
-echo $updateCrudUserid;
-echo '<br>';
-echo $profileid;
-$errorsupdate = [];
-// include_once 'editcrudOperations_model.inc.php';
-include_once '../Crud/deletecrud_view.inc.php';
-$query = 'SELECT role FROM site_users WHERE id=:id;';
-$stmt = $pdo->prepare($query);
-$stmt->bindParam(':id', $profileid);
-$stmt->execute();
-$result = $stmt->fetch(PDO::FETCH_ASSOC);
-$currentrole = $result['role'];
-echo $currentrole;
-$query = 'SELECT role FROM site_users WHERE id=:id;';
-$stmt = $pdo->prepare($query);
-$stmt->bindParam(':id', $updateCrudUserid);
-$stmt->execute();
-$result = $stmt->fetch(PDO::FETCH_ASSOC);
-$updateCruduser = $result['role'];
-echo $updateCruduser;
-if ($currentrole === 'editor' && $updateCruduser === 'admin') {
-   $errorsupdate['admin_remove'] = "you are an editor and trying to remove an Admin";
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/includes/configSessions.inc.php';
+require_once dirname(__DIR__) . '/includes/dbh.inc.php';
+require_once dirname(__DIR__) . '/includes/validation.inc.php';
+require_once dirname(__DIR__) . '/includes/upload.inc.php';
+
+$actor = require_role($pdo, ['admin', 'editor']);
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $_SESSION['flash_errors'] = ['Invalid request method for deleting a user.'];
+    redirect_to('dashboard.php');
 }
-if ($errorsupdate) {
-   $_SESSION['editor_remove_admin'] = $errorsupdate;
-   header('Location: ../dashboard.php');
-   die();
+
+require_valid_csrf();
+
+$targetUserId = validate_positive_int($_POST['id'] ?? null);
+if ($targetUserId === null) {
+    $_SESSION['flash_errors'] = ['Invalid user identifier.'];
+    redirect_to('dashboard.php');
 }
-$query='DELETE FROM site_users WHERE id=:id;';
-$stmt=$pdo->prepare($query);
-$stmt->bindParam(':id',$updateCrudUserid);
-$stmt->execute();
- echo "<script>
-        alert('User Dleted successfully! PLease Click OK!!');
-        window.location.href = '../dashboard.php';
-    </script>";
+
+if ($targetUserId === $actor['id']) {
+    $_SESSION['editor_remove_admin'] = ['self_delete' => 'You cannot delete your own account from the dashboard.'];
+    redirect_to('dashboard.php');
+}
+
+try {
+    $stmt = $pdo->prepare('SELECT id, role, profile_photo FROM site_users WHERE id = :id LIMIT 1');
+    $stmt->bindValue(':id', $targetUserId, PDO::PARAM_INT);
+    $stmt->execute();
+    $targetUser = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!is_array($targetUser)) {
+        $_SESSION['flash_errors'] = ['The requested user does not exist.'];
+        redirect_to('dashboard.php');
+    }
+
+    if (!can_manage_target_role($actor['role'], (string) $targetUser['role'])) {
+        $_SESSION['editor_remove_admin'] = ['admin_remove' => 'Editors are not permitted to delete administrator accounts.'];
+        redirect_to('dashboard.php');
+    }
+
+    $deleteStmt = $pdo->prepare('DELETE FROM site_users WHERE id = :id');
+    $deleteStmt->bindValue(':id', $targetUserId, PDO::PARAM_INT);
+    $deleteStmt->execute();
+
+    $storedPhoto = isset($targetUser['profile_photo']) ? (string) $targetUser['profile_photo'] : null;
+    remove_previous_upload($storedPhoto, dirname(__DIR__) . '/Uploads');
+
+    $_SESSION['flash_success'] = 'User deleted successfully.';
+    redirect_to('dashboard.php');
+} catch (PDOException $e) {
+    error_log('User deletion failed: ' . $e->getMessage());
+    $_SESSION['flash_errors'] = ['Unable to delete user right now. Please try again later.'];
+    redirect_to('dashboard.php');
+}

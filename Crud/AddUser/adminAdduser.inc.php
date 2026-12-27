@@ -1,49 +1,61 @@
 <?php
-if($_SERVER['REQUEST_METHOD']==='POST'){
-    $username=$_POST['username'];
-    $email=$_POST['email'];
-    $password=$_POST['password'];
-    $role=$_POST['role'];
-    // $profileid = $_SESSION['user_id'];
-     try {
-        include_once '../../includes/dbh.inc.php';
-       require_once 'adminAdduser_model.inc.php';
-       require_once 'adminAdduser_contr.inc.php';
-        $errors=[];
-        if(adduser_input_fields_empty( $username , $email, $password)){ 
-            $errors['Input_Fields_Empty'] = 'Please fill out all of the fields';
-        };
-         if(adduser_username_invalid($username)){
-               $errors['username_valid'] = 'Please enter a valid username';
-        }
-        if(adduser_email_valid($email)){
-               $errors['Email_valid'] = 'Please enter a valid email';
-        }
-        if(adduser_username_taken($pdo,$username)){
-            $errors['Username_taken'] = 'This username is already taken';
-        }
+declare(strict_types=1);
 
-        if(adduser_email_already_taken($pdo , $email)){
-             $errors['Email_taken'] = 'This email is already taken';
+require_once dirname(__DIR__, 2) . '/includes/configSessions.inc.php';
+require_once dirname(__DIR__, 2) . '/includes/dbh.inc.php';
+
+require_role($pdo, ['admin']);
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect_to('Crud/AddUser/adduser.inc.php');
+}
+
+require_valid_csrf();
+
+$username = trim((string) ($_POST['username'] ?? ''));
+$email = trim((string) ($_POST['email'] ?? ''));
+$password = (string) ($_POST['password'] ?? '');
+$role = trim((string) ($_POST['role'] ?? ''));
+
+try {
+    require_once dirname(__DIR__, 2) . '/includes/validation.inc.php';
+    require_once __DIR__ . '/adminAdduser_model.inc.php';
+    require_once __DIR__ . '/adminAdduser_contr.inc.php';
+
+    $errors = [];
+    if (adduser_input_fields_empty($username, $email, $password)) {
+        $errors['input_fields_empty'] = 'Please fill out all of the fields.';
+    } else {
+        if (!is_valid_username($username)) {
+            $errors['username_valid'] = 'Username must be 3–20 characters and contain only letters, numbers, underscores, or periods.';
         }
-
-        if($errors){
-            session_start();
-            $_SESSION['adduser_errors']=$errors;
-            header('location: adduser.inc.php');
-            die();
-        };
-        add_user($pdo , $username ,$email , $password,$role);
-        header('location: adduser.inc.php');
-
-        die;
-    } catch (PDOException $e) {
-      die('query failed'. $e->getMessage());
+        if (!is_valid_email($email)) {
+            $errors['email_valid'] = 'Please enter a valid email address.';
+        }
+        if (!is_valid_password($password)) {
+            $errors['password_valid'] = 'Password must be between 8 and 72 characters long.';
+        }
+        if (!is_valid_role($role, allowed_roles_for_actor('admin'))) {
+            $errors['role_valid'] = 'Invalid role selected.';
+        }
+        if ($errors === [] && is_username_taken($pdo, $username)) {
+            $errors['username_taken'] = 'This username is already taken.';
+        }
+        if ($errors === [] && is_email_taken($pdo, $email)) {
+            $errors['email_taken'] = 'This email is already taken.';
+        }
     }
 
+    if ($errors !== []) {
+        $_SESSION['adduser_errors'] = $errors;
+        redirect_to('Crud/AddUser/adduser.inc.php');
+    }
 
-
-}else{
-
-    header('location: adduser.inc.php');
+    add_user($pdo, $username, $email, $password, $role);
+    $_SESSION['adduser_success'] = 'User added successfully.';
+    redirect_to('Crud/AddUser/adduser.inc.php');
+} catch (PDOException $e) {
+    error_log('Admin add user query failed: ' . $e->getMessage());
+    $_SESSION['adduser_errors'] = ['Unable to add user right now. Please try again later.'];
+    redirect_to('Crud/AddUser/adduser.inc.php');
 }

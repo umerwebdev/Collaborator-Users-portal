@@ -1,127 +1,125 @@
 <?php
-include_once 'includes/configSessions.inc.php';
-if(!isset($_SESSION['user_id'])){
-    header('Location: /FinalPhpProject/index.php');
-    exit;
-}
-include_once 'includes/dbh.inc.php';
-// include_once 'Crud/editcrud.inc.php';
-include_once 'Crud/editcrudOperations_view.inc.php';
-include_once 'Crud/deletecrud_view.inc.php';
-require_once './includes/updatetitle_model.inc.php';
-require_once './includes/updatesitebio_model.inc.php';
+declare(strict_types=1);
 
+require_once __DIR__ . '/includes/configSessions.inc.php';
+send_security_headers(true);
+require_once __DIR__ . '/includes/dbh.inc.php';
+require_once __DIR__ . '/Crud/editcrudOperations_view.inc.php';
+require_once __DIR__ . '/Crud/deletecrud_view.inc.php';
+require_once __DIR__ . '/includes/updatetitle_model.inc.php';
+require_once __DIR__ . '/includes/updatesitebio_model.inc.php';
+
+$actor = require_role($pdo, ['admin', 'editor', 'user'], 'index.php');
+$profileId = $actor['id'];
+$currentRole = $actor['role'];
+$canManageUsers = in_array($currentRole, ['admin', 'editor'], true);
+
+$users = [];
+$tableError = null;
+
+try {
+    $stmt = $pdo->prepare('SELECT id, username, email, role, created_at FROM site_users ORDER BY id ASC');
+    $stmt->execute();
+    $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('Dashboard user listing failed: ' . $e->getMessage());
+    $tableError = 'Unable to load the user directory right now.';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Dashboard | Collaborator Users Portal</title>
+    <link rel="stylesheet" href="<?= e(app_url('style.css')) ?>">
 </head>
 <body>
-    <?php
-    include 'templates/header.php';
-    ?>
-    <section class="website-bio">
-        <div class="container">
-            <div class="website-bio-wrapper">
-                <?php
-                display_site_title( $pdo, $profileid);
-                display_site_bio( $pdo, $profileid);
-                ?>
+    <?php include __DIR__ . '/templates/header.php'; ?>
+    <main>
+        <section class="website-bio">
+            <div class="container">
+                <div class="website-bio-wrapper">
+                    <?php
+                    display_site_title($pdo, $profileId);
+                    display_site_bio($pdo, $profileId);
+                    ?>
+                </div>
             </div>
-        </div>
-    </section>
-    <section class='display-crud'>
-        <div class="container">
-            <div class="crud-wrapper">
-                
-              <?php
-             $profileid = $_SESSION['user_id'];
-// echo $profileid;
-function display_crud(object $pdo, string $profileid){
-    $query = 'SELECT role FROM site_users WHERE id = :id;';
-    $stmt = $pdo->prepare($query);
-    $stmt->bindParam(':id', $profileid);
-    $stmt->execute();
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
-    
-    $role = $user['role'];
-    
-    if ($role == 'admin' || $role == 'editor') {
-        
-        $query = 'SELECT * FROM site_users;';
-        $stmt = $pdo->prepare($query);
-    $stmt->execute();
-    $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    echo '<table class="simple_crud_table">
-<tr>
-<th>Id</th>
-<th>Name</th>
-<th>Email</th>
-<th>Password</th>
-<th>Created_at</th>
-<th>Role</th>
-<th>Actions</th>
-</tr>';
+        </section>
 
-foreach ($results as $result) {
-    echo "<tr>
-    <td>{$result['id']}</td>
-    <td>{$result['username']}</td>
-    <td>{$result['email']}</td>
-    <td>*********</td>
-    <td>{$result['created_at']}</td>
-    <td>{$result['role']}</td>
-    <td>
-    <a href='Crud/editcrud.inc.php?id={$result['id']}'>Edit
-    </a>
-    <a href='Crud/deletecrud.inc.php?id={$result['id']}'>Delete</a>
-    </td>
-    </tr>";
-}
-echo '</table>';
-} else if($role === 'user'){
-    
-    $query = 'SELECT * FROM site_users';
-    $stmt = $pdo->prepare($query);
-    $stmt->execute();
-    $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    echo '<table class="simple_crud_table">
-    <tr>
-    <th>Id</th>
-    <th>Name</th>
-    <th>Email</th>
-    <th>Password</th>
-    <th>Created_at</th>
-    <th>Role</th>
-    </tr>';
-    
-    foreach ($results as $result) {
-        echo "<tr>
-        <td>{$result['id']}</td>
-        <td>{$result['username']}</td>
-        <td>{$result['email']}</td>
-         <td>*********</td>
-        <td>{$result['created_at']}</td>
-        <td>{$result['role']}</td>
-        </tr>";
-    }
+        <section class="display-crud">
+            <div class="container">
+                <div class="dashboard-messages">
+                    <?php
+                    render_flash_messages();
+                    display_update_crud_error();
+                    display_delete_crud_error();
+                    ?>
+                </div>
 
-    echo '</table>';
-}
-}
- display_crud( $pdo,  $profileid);
- display_upadte_crud_error();
- display_delete_crud_error();
-              ?>
+                <div class="crud-wrapper">
+                    <?php if ($tableError !== null): ?>
+                        <p class="signup-errors" role="alert"><?= e($tableError) ?></p>
+                    <?php else: ?>
+                        <div class="table-responsive">
+                            <table class="simple_crud_table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">ID</th>
+                                        <th scope="col">Username</th>
+                                        <th scope="col">Email</th>
+                                        <th scope="col">Created At</th>
+                                        <th scope="col">Role</th>
+                                        <?php if ($canManageUsers): ?>
+                                            <th scope="col">Actions</th>
+                                        <?php endif; ?>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($users as $user): ?>
+                                        <?php
+                                        $rowId = (int) $user['id'];
+                                        $rowRole = (string) $user['role'];
+                                        $canManageRow = $canManageUsers && can_manage_target_role($currentRole, $rowRole);
+                                        ?>
+                                        <tr>
+                                            <td><?= e((string) $rowId) ?></td>
+                                            <td><?= e((string) $user['username']) ?></td>
+                                            <td><?= e((string) $user['email']) ?></td>
+                                            <td><?= e((string) $user['created_at']) ?></td>
+                                            <td><?= e($rowRole) ?></td>
+                                            <?php if ($canManageUsers): ?>
+                                                <td class="crud-actions">
+                                                    <?php if ($canManageRow): ?>
+                                                        <a href="<?= e(app_url('Crud/editcrud.inc.php?id=' . urlencode((string) $rowId))) ?>" class="action-link">Edit</a>
+                                                        <?php if ($rowId !== $profileId): ?>
+                                                            <form
+                                                                action="<?= e(app_url('Crud/deletecrud.inc.php')) ?>"
+                                                                method="post"
+                                                                class="inline-action-form"
+                                                                data-confirm="Are you sure you want to delete this user?"
+                                                            >
+                                                                <?= csrf_field() ?>
+                                                                <input type="hidden" name="id" value="<?= e((string) $rowId) ?>">
+                                                                <button type="submit" class="action-delete-btn">Delete</button>
+                                                            </form>
+                                                        <?php endif; ?>
+                                                    <?php else: ?>
+                                                        <span class="action-muted">Restricted</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                            <?php endif; ?>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
             </div>
-        </div>
-    </section>
-    <?php
-    
-    include 'templates/footer.php';
-    ?>
+        </section>
+    </main>
+    <?php include __DIR__ . '/templates/footer.php'; ?>
 </body>
 </html>

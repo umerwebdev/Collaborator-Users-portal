@@ -1,26 +1,40 @@
 <?php
- session_start();
-if($_SERVER['REQUEST_METHOD']==='POST'){
-    $siteitle=$_POST['sitetitle'];
-    try {
-        $profileid=$_SESSION['user_id'];
-       include_once 'dbh.inc.php';
-       include_once 'updatetitle_model.inc.php';
-       include_once 'updatetitle_contr.inc.php';
-       $errors=[];
-       if(site_title_empty($siteitle)){
-        $errors['empty_site_title']='Please insert a site title';
-       }
-       if($errors){
-       $_SESSION['site_title_errors']=$errors;
-       header('location: ../templates/managesite/managesite.inc.php');
-       die();
-       }
-       update_title($siteitle ,$pdo ,$profileid);
-      
-    } catch (PDOException $e) {
-        echo 'connection failed'.$e->getMessage();
+declare(strict_types=1);
+
+require_once __DIR__ . '/configSessions.inc.php';
+require_once __DIR__ . '/dbh.inc.php';
+
+$actor = require_role($pdo, ['admin']);
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect_to('templates/managesite/managesite.inc.php');
+}
+
+require_valid_csrf();
+
+$siteTitle = trim((string) ($_POST['sitetitle'] ?? ''));
+
+try {
+    require_once __DIR__ . '/updatetitle_model.inc.php';
+    require_once __DIR__ . '/updatetitle_contr.inc.php';
+
+    $errors = [];
+    if (site_title_empty($siteTitle)) {
+        $errors['empty_site_title'] = 'Please enter a site title.';
+    } elseif (strlen($siteTitle) > 150) {
+        $errors['site_title_length'] = 'Site title must be 150 characters or fewer.';
     }
-}else{
-    header('location: ../templates/managesite/managesite.inc.php');
+
+    if ($errors !== []) {
+        $_SESSION['site_title_errors'] = $errors;
+        redirect_to('templates/managesite/managesite.inc.php');
+    }
+
+    update_title($siteTitle, $pdo, $actor['id']);
+    $_SESSION['site_title_success'] = 'Site title updated successfully.';
+    redirect_to('templates/managesite/managesite.inc.php');
+} catch (PDOException $e) {
+    error_log('Site title update failed: ' . $e->getMessage());
+    $_SESSION['site_title_errors'] = ['Unable to update the site title right now. Please try again later.'];
+    redirect_to('templates/managesite/managesite.inc.php');
 }

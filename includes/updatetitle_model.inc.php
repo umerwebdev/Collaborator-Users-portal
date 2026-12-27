@@ -1,17 +1,28 @@
 <?php
-function update_title($siteitle ,object $pdo,$profileid){
-    $query='UPDATE site_users SET site_title=:site_title;';
-    $stmt=$pdo->prepare($query);
-    $stmt->bindParam(':site_title',$siteitle);
-    $stmt->execute();
-    header('location: ../templates/managesite/managesite.inc.php?title=added');
-    die;
+declare(strict_types=1);
+
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
 }
-function display_site_title(object $pdo, $profileid){
-    $query='SELECT site_title FROM site_users;';
-    $stmt=$pdo->prepare($query);
+
+function update_title(string $siteTitle, PDO $pdo, int $profileId): void
+{
+    // Note: Global site title is stored across site_users rows in the legacy schema.
+    // $profileId is retained in signature for backwards compatibility.
+    unset($profileId);
+    $stmt = $pdo->prepare('UPDATE site_users SET site_title = :site_title');
+    $stmt->bindValue(':site_title', $siteTitle, PDO::PARAM_STR);
     $stmt->execute();
-    $result=$stmt->fetch(PDO::FETCH_ASSOC);
-    $sitetitle = $result['site_title'];
-    echo '<h3 >'.$sitetitle.'</h3>';
+}
+
+function display_site_title(PDO $pdo, ?int $profileId = null): void
+{
+    unset($profileId);
+    $stmt = $pdo->prepare('SELECT site_title FROM site_users WHERE site_title IS NOT NULL AND site_title != "" LIMIT 1');
+    $stmt->execute();
+    $result = $stmt->fetch(PDO::FETCH_ASSOC);
+    $siteTitle = is_array($result) && isset($result['site_title']) ? (string) $result['site_title'] : 'Collaborator Users Portal';
+
+    echo '<h1>' . e($siteTitle) . '</h1>';
 }

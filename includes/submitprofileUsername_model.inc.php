@@ -1,14 +1,20 @@
 <?php
+declare(strict_types=1);
 
-function display_bioUsername(){
- require_once 'dbh.inc.php';
-    global $pdo;
-    $profileId=$_SESSION['user_id'];
-    $query='SELECT profile_name FROM site_users WHERE id=:id;';
-    $stmt=$pdo->prepare($query);
-    $stmt->bindParam(':id',$profileId);
-    $stmt->execute();
-    $results=$stmt->fetch(PDO::FETCH_ASSOC);
-    $newbioUsername=htmlspecialchars($results['profile_name']);
-    echo  '<p>'.$newbioUsername.'</p>';
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+function display_bioUsername(?string $profileName = null, ?PDO $pdo = null, ?int $profileId = null): void
+{
+    if ($profileName === null && $pdo instanceof PDO && $profileId !== null) {
+        $stmt = $pdo->prepare('SELECT profile_name FROM site_users WHERE id = :id LIMIT 1');
+        $stmt->bindValue(':id', $profileId, PDO::PARAM_INT);
+        $stmt->execute();
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+        $profileName = is_array($result) ? ($result['profile_name'] ?? '') : '';
+    }
+
+    echo '<p>' . e((string) ($profileName ?? '')) . '</p>';
 }

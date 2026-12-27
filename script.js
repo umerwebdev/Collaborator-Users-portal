@@ -1,30 +1,27 @@
-const logintab= document.querySelector('.login-tab')
-const signuptab= document.querySelector('.signup-tab')
-const loginForm= document.querySelector('.login-form')
-const signupForm= document.querySelector('.signup-form')
-const ACTIVE = 'active-form'
+(() => {
+    const loginTab = document.querySelector('.login-tab');
+    const signupTab = document.querySelector('.signup-tab');
+    const loginForm = document.querySelector('.login-form');
+    const signupForm = document.querySelector('.signup-form');
 
-logintab.addEventListener('click', () => {
-  if (loginForm.classList.contains(ACTIVE)){
-          logintab.style.border='1px solid rgb(255, 9 ,9)';
-    return;  
-} 
-
-      logintab.style.border='1px solid rgb(255, 9 ,9)';
-       signuptab.style.border='2px solid rgba(128, 128, 128, 0.184)'
-  loginForm.classList.add(ACTIVE);
-  signupForm.classList.remove(ACTIVE);
-});
-
-signuptab.addEventListener('click', () => {
-  if (signupForm.classList.contains(ACTIVE)) 
-  {
-      signuptab.style.border='1px solid rgb(255, 9 ,9)';
-        return;  
-        
+    if (!loginTab || !signupTab || !loginForm || !signupForm) {
+        return;
     }
-        signuptab.style.border='1px solid rgb(255, 9 ,9)';
-        logintab.style.border='2px solid rgba(128, 128, 128, 0.184)'
-  signupForm.classList.add(ACTIVE);
-  loginForm.classList.remove(ACTIVE);
-});
+
+    const activateTab = (mode) => {
+        const isLogin = mode === 'login';
+
+        loginForm.classList.toggle('active-form', isLogin);
+        signupForm.classList.toggle('active-form', !isLogin);
+        loginForm.hidden = !isLogin;
+        signupForm.hidden = isLogin;
+
+        loginTab.classList.toggle('active-tab', isLogin);
+        signupTab.classList.toggle('active-tab', !isLogin);
+        loginTab.setAttribute('aria-selected', String(isLogin));
+        signupTab.setAttribute('aria-selected', String(!isLogin));
+    };
+
+    loginTab.addEventListener('click', () => activateTab('login'));
+    signupTab.addEventListener('click', () => activateTab('signup'));
+})();

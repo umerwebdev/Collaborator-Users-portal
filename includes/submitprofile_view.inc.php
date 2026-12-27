@@ -1,11 +1,22 @@
 <?php
-require_once 'dbh.inc.php';
-function submitProfile_errors(){
-    if(isset($_SESSION['bio-errors'])){
-        $errors=$_SESSION['bio-errors'];
-        foreach($errors as $error){
-            echo '<p>'.$error.'</p>';
+declare(strict_types=1);
+
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+function submitProfile_errors(): void
+{
+    if (!empty($_SESSION['bio_errors']) && is_array($_SESSION['bio_errors'])) {
+        foreach ($_SESSION['bio_errors'] as $error) {
+            echo '<p class="signup-errors" role="alert">' . e((string) $error) . '</p>';
         }
-        unset($_SESSION['bio-errors']);
+        unset($_SESSION['bio_errors']);
+    }
+
+    if (!empty($_SESSION['bio_success']) && is_string($_SESSION['bio_success'])) {
+        echo '<p class="signup-succesfull" role="status">' . e($_SESSION['bio_success']) . '</p>';
+        unset($_SESSION['bio_success']);
     }
 }

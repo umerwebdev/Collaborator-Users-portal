@@ -1,27 +1,25 @@
 <?php
-function input_fields_empty(string $username, string $password){
-    if(empty($username)||empty($password)){
-        return true;
-    }
-    else{
-        return false;
-    }
-};
+declare(strict_types=1);
 
-function is_username_wrong( array | bool $results,string $username){
-    if($username && !$results['username']){
-        return true;
-    }else{
-        return false;
-    }
-
-}
-function is_password_wrong($password ,$hashpassword){
-    if($password && !password_verify($password ,$hashpassword)){
-        return true;
-    }else{
-        return false;
-    }
-
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
 }
 
+function signin_input_fields_empty(string $username, string $password): bool
+{
+    return $username === '' || $password === '';
+}
+
+/**
+ * @param array<string, mixed>|false $results
+ */
+function is_username_wrong(array|false $results): bool
+{
+    return !is_array($results) || empty($results['username']);
+}
+
+function is_password_wrong(string $password, string $hashPassword): bool
+{
+    return $password === '' || !password_verify($password, $hashPassword);
+}

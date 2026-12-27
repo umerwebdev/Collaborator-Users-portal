@@ -1,34 +1,42 @@
 <?php
-require_once 'dbh.inc.php';
-session_start();
-if($_SERVER['REQUEST_METHOD']==='POST'){
-    $porfileBio=$_POST['bio'];
-    try {
-      $errors=[];
-      require_once 'submitprofile_model.inc.php';
-      require_once 'submitprofile_contr.inc.php';
-      if(check_bio_empty($porfileBio)){
-        $errors['bio-empty']=' Empty! Please insert bio';
+declare(strict_types=1);
+
+require_once __DIR__ . '/configSessions.inc.php';
+$profileId = require_auth();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect_to('profilepage.php');
+}
+
+require_valid_csrf();
+
+$profileBio = trim((string) ($_POST['bio'] ?? ''));
+
+try {
+    require_once __DIR__ . '/dbh.inc.php';
+    require_once __DIR__ . '/submitprofile_contr.inc.php';
+
+    $errors = [];
+    if (check_bio_empty($profileBio)) {
+        $errors['bio_empty'] = 'Please enter a bio before submitting.';
+    } elseif (strlen($profileBio) > 235) {
+        $errors['bio_length'] = 'Bio must be 235 characters or fewer.';
     }
 
-    if($errors){
-         $_SESSION['bio-errors']=$errors;
-         header('location: ../profilepage.php');
-        die();
+    if ($errors !== []) {
+        $_SESSION['bio_errors'] = $errors;
+        redirect_to('profilepage.php');
     }
-    $profileId=$_SESSION['user_id'];
-    $query='UPDATE site_users SET bio=:bio WHERE id=:id';
-    $stmt=$pdo->prepare($query);
-    $stmt->bindParam(':bio',$porfileBio);
-    $stmt->bindParam(':id',$profileId);
+
+    $stmt = $pdo->prepare('UPDATE site_users SET bio = :bio WHERE id = :id');
+    $stmt->bindValue(':bio', $profileBio, PDO::PARAM_STR);
+    $stmt->bindValue(':id', $profileId, PDO::PARAM_INT);
     $stmt->execute();
-    header('location: ../profilepage.php?bioupdated=sucessfully');
 
-
-  } catch (PDOException $e) {
-    echo 'connection failed'.$e->getMessage();
-  }
-
-}else{
-    header('location: ../profilepage.php');
+    $_SESSION['bio_success'] = 'Bio updated successfully.';
+    redirect_to('profilepage.php');
+} catch (PDOException $e) {
+    error_log('Bio update failed: ' . $e->getMessage());
+    $_SESSION['bio_errors'] = ['Unable to update bio right now. Please try again later.'];
+    redirect_to('profilepage.php');
 }

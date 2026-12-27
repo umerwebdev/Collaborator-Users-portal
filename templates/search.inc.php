@@ -1,37 +1,43 @@
 <?php
-include_once '../includes/dbh.inc.php';
+declare(strict_types=1);
 
-if (isset($_GET['targetValue'])) {
-    $targetValue = htmlspecialchars($_GET['targetValue']);
+require_once dirname(__DIR__) . '/includes/configSessions.inc.php';
+send_security_headers(true);
+require_auth_json();
 
-    $query = "SELECT * FROM site_users 
-              WHERE role = :role 
-              OR role LIKE :role_start 
-              OR role LIKE :role_end 
-              OR role LIKE :role_anywhere";
-    $stmt = $pdo->prepare($query);
-    $stmt->execute([
-        ':role' => $targetValue,
-        ':role_start' => $targetValue . '%',
-        ':role_end' => '%' . $targetValue,
-        ':role_anywhere' => '%' . $targetValue . '%'
+header('Content-Type: application/json; charset=UTF-8');
+
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+    http_response_code(405);
+    echo json_encode(['error' => 'Method not allowed.']);
+    exit;
+}
+
+$targetValue = trim((string) ($_GET['targetValue'] ?? ''));
+
+if ($targetValue === '' || strlen($targetValue) > 50) {
+    echo json_encode(['results' => []]);
+    exit;
+}
+
+require_once dirname(__DIR__) . '/includes/dbh.inc.php';
+
+try {
+    $escaped = strtr($targetValue, [
+        '\\' => '\\\\',
+        '%' => '\\%',
+        '_' => '\\_',
     ]);
+
+    $query = "SELECT username, email, role FROM site_users WHERE role LIKE :role_pattern ESCAPE '\\\\' ORDER BY username ASC LIMIT 50";
+    $stmt = $pdo->prepare($query);
+    $stmt->bindValue(':role_pattern', '%' . $escaped . '%', PDO::PARAM_STR);
+    $stmt->execute();
     $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    if (count($results) > 0) {
-        echo '<ul class="collection">';
-        foreach ($results as $result) {
-            echo '<li class="dynamic-search-results">';
-            echo '<p>' . htmlspecialchars($result['username']) . '</p>';
-            echo '<p>' . htmlspecialchars($result['email']) . '</p>';
-            echo '<p>' . htmlspecialchars($result['role']) . '</p>';
-            echo '</li>';
-        }
-        echo '</ul>';
-    } else {
-        echo '<p>No Data Found</p>';
-    }
-} else {
-    echo '<p>Bad Request</p>';
+    echo json_encode(['results' => $results], JSON_UNESCAPED_UNICODE);
+} catch (PDOException $e) {
+    error_log('Role search query failed: ' . $e->getMessage());
+    http_response_code(500);
+    echo json_encode(['error' => 'Search is temporarily unavailable.']);
 }
-?>

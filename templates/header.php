@@ -1,84 +1,69 @@
 <?php
-$profileid=$_SESSION['user_id'];
-// echo $profileid;
-$query='SELECT role FROM site_users WHERE id=:id;';
-$stmt=$pdo->prepare($query);
-$stmt->bindparam(':id',$profileid);
-$stmt->execute();
-$results=$stmt->fetch(PDO::FETCH_ASSOC);
-$currentrole=$results['role'];
-function display_add_user_btn(string $currentrole){
-    if($currentrole==='admin'||$currentrole==='editor'){
-        echo '<div class="Logout-btn">
-                        <a href="/FinalPhpProject/Crud/AddUser/adduser.inc.php">
-                           Add User
-                        </a>
-                    </div>';
-    }
+declare(strict_types=1);
+
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
 }
-function manage_site(string $currentrole){
-    if($currentrole==='admin'){
-        echo '<div class="Logout-btn">
-                        <a href="/FinalPhpProject/templates/managesite/managesite.inc.php">
-                           Manage Website
-                        </a>
-                    </div>';
-    }
+
+if (!isset($currentRole) && isset($pdo) && $pdo instanceof PDO && isset($_SESSION['user_id'])) {
+    $currentRole = get_user_role($pdo, (int) $_SESSION['user_id']) ?? 'user';
 }
+$headerRole = isset($currentRole) ? (string) $currentRole : 'user';
+
+$navLinks = [
+    'Profile Page' => app_url('profilepage.php'),
+    'Dashboard' => app_url('dashboard.php'),
+];
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-    <link rel="stylesheet" href="/FinalPhpProject/style.css">
-</head>
-<body>
-    <header>
-        <div class="container">
-            <div class="header-wrapper">
-                
-                <div class="header-navigations">
-                
-                        <ul>
-                            <li>
-                                <?php
-                    $navLinks=array(
-                        'Profile Page'=>'/FinalPhpProject/profilepage.php',
-                        'Dashboard'=>'/FinalPhpProject/dashboard.php'
-                    );
-                    foreach($navLinks as $text=>$url){
-                       echo  '<a href="'.$url. '" class="header-navigation">'.$text. '</a>';
-                    }
-                                ?>
-                            </li>
-                        </ul>
-                   
-                </div>
-                <div class="header-profile-section">
-                    <form action="" class="search-by-role" method="post" autocomplete="off" id="search-form">
-                        <input type="search" name="search" placeholder="Search By Role" id="search-input">
+<header>
+    <div class="container">
+        <div class="header-wrapper">
+            <nav class="header-navigations" aria-label="Primary navigation">
+                <ul>
+                    <?php foreach ($navLinks as $label => $url): ?>
+                        <li>
+                            <a href="<?= e($url) ?>" class="header-navigation"><?= e($label) ?></a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </nav>
+
+            <div class="header-profile-section">
+                <form
+                    action="<?= e(app_url('templates/search.inc.php')) ?>"
+                    class="search-by-role"
+                    method="get"
+                    autocomplete="off"
+                    id="search-form"
+                    data-search-url="<?= e(app_url('templates/search.inc.php')) ?>"
+                >
+                    <label for="search-input" class="sr-only">Search users by role</label>
+                    <input type="search" name="targetValue" placeholder="Search By Role" id="search-input">
+                </form>
+                <div id="search-Results" role="region" aria-live="polite" aria-label="Search results"></div>
+            </div>
+
+            <div class="header-buttons">
+                <?php if ($headerRole === 'admin' || $headerRole === 'editor'): ?>
+                    <div class="Logout-btn">
+                        <a href="<?= e(app_url('Crud/AddUser/adduser.inc.php')) ?>">Add User</a>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($headerRole === 'admin'): ?>
+                    <div class="Logout-btn">
+                        <a href="<?= e(app_url('templates/managesite/managesite.inc.php')) ?>">Manage Website</a>
+                    </div>
+                <?php endif; ?>
+
+                <div class="logout-btn-site">
+                    <form action="<?= e(app_url('includes/logout.inc.php')) ?>" method="post" class="logout-form">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="logout-submit-btn">Logout</button>
                     </form>
-                    <div id="search-Results">
-                        <!-- <p class="final-search-results"></p> -->
-                    </div>
-                </div>
-                <div class="header-buttons">
-                    
-                    <?php 
-                    display_add_user_btn($currentrole);
-                    ?>
-                    <?php 
-                   manage_site( $currentrole)
-                    ?>
-                    <div class="logout-btn-site">
-                        <a href="/FinalPhpProject/includes/logout.inc.php">Logout</a>
-                    </div>
                 </div>
             </div>
         </div>
+    </div>
 </header>
-<script src="/FinalPhpProject/searchform.js"></script>
-</body>
-</html>

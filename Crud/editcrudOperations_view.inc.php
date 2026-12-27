@@ -1,22 +1,17 @@
 <?php
-function display_upadte_crud_error()
+declare(strict_types=1);
+
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+function display_update_crud_error(): void
 {
-    if (isset($_SESSION['editor_remove'])) {
-        $errorsupdate = $_SESSION['editor_remove'];
-        // print_r($_SESSION['editor_remove']) ;
-        foreach ($errorsupdate as $error) {
-            echo  '<p>'  . $error . '</p>';
+    if (!empty($_SESSION['editor_remove']) && is_array($_SESSION['editor_remove'])) {
+        foreach ($_SESSION['editor_remove'] as $error) {
+            echo '<p class="signup-errors" role="alert">' . e((string) $error) . '</p>';
         }
         unset($_SESSION['editor_remove']);
     }
 }
-// function diplay_update_form(object $pdo, $updateCrudUserid)
-// {
-
-
-   
-
-       
-
-//     }
-

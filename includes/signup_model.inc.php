@@ -1,37 +1,20 @@
 <?php
+declare(strict_types=1);
 
-function user_signup(object $pdo ,string  $username ,string $email ,string $password){
-            
-    $query='INSERT INTO site_users(username , email , password) VALUES(:username ,:email,:password);';
-    $stmt=$pdo->prepare($query);
-    $options=[
-        'cost'=>12,
-    ];
-    $hashpassword=password_hash($password,PASSWORD_BCRYPT,$options);
-    $stmt->bindParam(':username',$username);
-    $stmt->bindParam(':email',$email);
-    $stmt->bindParam(':password',$hashpassword);
-    $stmt->execute();
-    $stmt=null;
-    $pdo=null;
-
-     header('location: ../dasboard.php');
-        }
-
-
-function get_username(object $pdo,  string $username){
-    $query ='SELECT username FROM site_users  where username=:username;';
-    $stmt=$pdo->prepare($query);
-    $stmt->bindParam(':username',$username);
-    $stmt->execute();
-    $results=$stmt->fetch(PDO::FETCH_ASSOC);
-    return $results;
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
 }
-function get_email(object $pdo,  string $email){
-    $query ='SELECT email FROM site_users  where email=:email;';
-    $stmt=$pdo->prepare($query);
-    $stmt->bindParam(':email',$email);
+
+function user_signup(PDO $pdo, string $username, string $email, string $password): void
+{
+    $query = 'INSERT INTO site_users (username, email, password, role) VALUES (:username, :email, :password, :role)';
+    $stmt = $pdo->prepare($query);
+    $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+
+    $stmt->bindValue(':username', $username, PDO::PARAM_STR);
+    $stmt->bindValue(':email', $email, PDO::PARAM_STR);
+    $stmt->bindValue(':password', $hashedPassword, PDO::PARAM_STR);
+    $stmt->bindValue(':role', 'user', PDO::PARAM_STR);
     $stmt->execute();
-    $results=$stmt->fetch(PDO::FETCH_ASSOC);
-    return $results;
 }

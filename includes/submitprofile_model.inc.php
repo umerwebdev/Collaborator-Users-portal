@@ -1,14 +1,20 @@
 <?php
+declare(strict_types=1);
 
-function display_bio(){
- require_once 'dbh.inc.php';
-    global $pdo;
-    $profileId=$_SESSION['user_id'];
-    $query='SELECT bio FROM site_users WHERE id=:id;';
-    $stmt=$pdo->prepare($query);
-    $stmt->bindParam(':id',$profileId);
-    $stmt->execute();
-    $results=$stmt->fetch(PDO::FETCH_ASSOC);
-    $newbio=htmlspecialchars($results['bio']);
-    echo  '<p>'.$newbio.'</p>';
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+function display_bio(?string $bio = null, ?PDO $pdo = null, ?int $profileId = null): void
+{
+    if ($bio === null && $pdo instanceof PDO && $profileId !== null) {
+        $stmt = $pdo->prepare('SELECT bio FROM site_users WHERE id = :id LIMIT 1');
+        $stmt->bindValue(':id', $profileId, PDO::PARAM_INT);
+        $stmt->execute();
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+        $bio = is_array($result) ? ($result['bio'] ?? '') : '';
+    }
+
+    echo '<p>' . e((string) ($bio ?? '')) . '</p>';
 }

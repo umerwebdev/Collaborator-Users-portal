@@ -1,93 +1,86 @@
 <?php
-session_start();
-include_once '../../includes/dbh.inc.php';
-include_once 'adminAdduser_view.inc.php';
-include_once 'editorAdduser_view.inc.php';
-$profileid=$_SESSION['user_id'];
-// echo $profileid;
-if(!isset($_SESSION['user_id'])){
-    header('location: ../../dashboard.php');
-}
+declare(strict_types=1);
 
-    $query='SELECT role FROM site_users WHERE id=:id;';
-    $stmt=$pdo->prepare($query);
-    $stmt->bindparam(':id',$profileid);
-    $stmt->execute();
-    $results=$stmt->fetch(PDO::FETCH_ASSOC);
-    $currentrole=$results['role'];
-    ?>
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Document</title>
-        <link rel="stylesheet" href="../../style.css">
-    </head>
-    <body>
-        <?php include_once '../../templates/header.php' ?>
+require_once dirname(__DIR__, 2) . '/includes/configSessions.inc.php';
+send_security_headers(true);
+require_once dirname(__DIR__, 2) . '/includes/dbh.inc.php';
+require_once __DIR__ . '/adminAdduser_view.inc.php';
+require_once __DIR__ . '/editorAdduser_view.inc.php';
+
+$actor = require_role($pdo, ['admin', 'editor']);
+$currentRole = $actor['role'];
+$formAction = $currentRole === 'admin'
+    ? app_url('Crud/AddUser/adminAdduser.inc.php')
+    : app_url('Crud/AddUser/editorAdduser.inc.php');
+$assignableRoles = allowed_roles_for_actor($currentRole);
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add User | Collaborator Users Portal</title>
+    <link rel="stylesheet" href="<?= e(app_url('style.css')) ?>">
+</head>
+<body>
+    <?php include_once dirname(__DIR__, 2) . '/templates/header.php'; ?>
+    <main>
         <section class="add-user">
             <div class="container">
                 <div class="add-user-wrapper">
-                    <h1>Add a user</h1>
-                    <?php if($currentrole==='admin'){ ?>
-                    <form action="adminAdduser.inc.php" class="add-user-form" method="post">
-                        <div>
-                            <label for="username">Username</label>    
-                            <input type="username" name="username">
+                    <h1>Add a User</h1>
+                    <form action="<?= e($formAction) ?>" class="add-user-form" method="post">
+                        <?= csrf_field() ?>
+                        <div class="form-group">
+                            <label for="username">Username</label>
+                            <input
+                                type="text"
+                                id="username"
+                                name="username"
+                                required
+                                minlength="3"
+                                maxlength="20"
+                                pattern="[A-Za-z0-9_.]+"
+                                autocomplete="off"
+                            >
                         </div>
-                        <div>
-                        <label for="email">Email</label>    
-                            <input type="email" name="email">
+                        <div class="form-group">
+                            <label for="email">Email</label>
+                            <input type="email" id="email" name="email" required maxlength="100" autocomplete="off">
                         </div>
-                        <div>
-                            <label for="role">Role</label>  
-                            <select name="role" id="role">
-                                <option value="admin">Admin</option>
-                                <option value="editor">Editor</option>
-                                <option value="user">User</option>
+                        <div class="form-group">
+                            <label for="role">Role</label>
+                            <select name="role" id="role" required>
+                                <?php foreach ($assignableRoles as $roleOption): ?>
+                                    <option value="<?= e($roleOption) ?>"><?= e(ucfirst($roleOption)) ?></option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
-                        <div>
+                        <div class="form-group">
                             <label for="password">Password</label>
-                            <input type="password" name="password">
+                            <input
+                                type="password"
+                                id="password"
+                                name="password"
+                                required
+                                minlength="8"
+                                maxlength="72"
+                                autocomplete="new-password"
+                            >
                         </div>
-                        <button>Add new User</button>
+                        <button type="submit">Add New User</button>
                     </form>
-                   <?php   adduser_inputs_error();?>
-                     <?php } ?>
-                     <?php if($currentrole==='editor'){ ?>
-
-                          <form action="editorAdduser.inc.php" class="add-user-form" method="post">
-                        <div>
-                            <label for="username">Username</label>    
-                            <input type="username" name="username">
-                        </div>
-                        <div>
-                        <label for="email">Email</label>    
-                            <input type="email" name="email">
-                        </div>
-                        <div>
-                            <label for="role">Role</label>  
-                            <select name="role" id="role">
-                                <option value="editor">Editor</option>
-                                <option value="user">User</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label for="password">Password</label>
-                            <input type="password" name="password">
-                        </div>
-                        <button>Add new User</button>
-                    </form>
-                         <?php } ?>
+                    <?php
+                    if ($currentRole === 'admin') {
+                        adduser_inputs_error();
+                    } else {
+                        editor_adduser_inputs_error();
+                    }
+                    ?>
                 </div>
             </div>
-            <?php
-            editor_adduser_inputs_error();
-            ?>
         </section>
-        <?php include_once '../../templates/footer.php' ?>
-    </body>
-    </html>
-      
+    </main>
+    <?php include_once dirname(__DIR__, 2) . '/templates/footer.php'; ?>
+</body>
+</html>

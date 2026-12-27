@@ -1,16 +1,17 @@
 <?php
- function update_field_empty(string $currentPassword,string $updatePassword){
-            if(empty($currentPassword)||empty($updatePassword)){
-                return true;
-            } else{
-                return false;
-            }
-        }
+declare(strict_types=1);
 
-        function check_current_password(object $pdo,string $currentPassword){
-           if (!get_current_password($pdo ,$currentPassword)){
-            return true;
-           }else{
-            return false;
-           }
-        }
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+function update_field_empty(string $currentPassword, string $updatePassword): bool
+{
+    return $currentPassword === '' || $updatePassword === '';
+}
+
+function check_current_password(PDO $pdo, int $profileId, string $currentPassword): bool
+{
+    return !verify_current_password($pdo, $profileId, $currentPassword);
+}

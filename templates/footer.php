@@ -1,17 +1,16 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-</head>
-<body>
-    <footer>
-        <div class="container">
-            <div class="footer-wrapper">
-                
-            </div>
+<?php
+declare(strict_types=1);
+
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+?>
+<footer>
+    <div class="container">
+        <div class="footer-wrapper">
+            <p class="footer-text">Collaborator Users Portal</p>
         </div>
-    </footer>
-</body>
-</html>
+    </div>
+</footer>
+<script src="<?= e(app_url('searchform.js')) ?>"></script>

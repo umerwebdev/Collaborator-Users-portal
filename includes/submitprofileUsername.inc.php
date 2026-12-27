@@ -1,37 +1,42 @@
 <?php
-require_once 'dbh.inc.php';
-session_start();
-if($_SERVER['REQUEST_METHOD']==='POST'){
- 
+declare(strict_types=1);
 
-    $biousername=$_POST['bioUsername'];
-    try {
-      
-      $errors=[];
-      require_once 'submitprofileUsername_model.inc.php';
-      require_once 'submitprofileUsername_contr.inc.php';
-      if(check_bioUsername_empty($biousername)){
-        $errors['bioUsername-empty']=' Empty! Please insert username';
+require_once __DIR__ . '/configSessions.inc.php';
+$profileId = require_auth();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect_to('profilepage.php');
+}
+
+require_valid_csrf();
+
+$bioUsername = trim((string) ($_POST['bioUsername'] ?? ''));
+
+try {
+    require_once __DIR__ . '/dbh.inc.php';
+    require_once __DIR__ . '/submitprofileUsername_contr.inc.php';
+
+    $errors = [];
+    if (check_bioUsername_empty($bioUsername)) {
+        $errors['bio_username_empty'] = 'Please enter a display name.';
+    } elseif (strlen($bioUsername) < 2 || strlen($bioUsername) > 50) {
+        $errors['bio_username_length'] = 'Display name must be between 2 and 50 characters.';
     }
 
-    if($errors){
-         $_SESSION['bioUsername-errors']=$errors;
-         header('location: ../profilepage.php');
-        die();
+    if ($errors !== []) {
+        $_SESSION['bio_username_errors'] = $errors;
+        redirect_to('profilepage.php');
     }
-    $profileId=$_SESSION['user_id'];
-    $query='UPDATE site_users SET profile_name =:biousername WHERE id=:id';
-    $stmt=$pdo->prepare($query);
-    $stmt->bindParam(':biousername',$biousername);
-    $stmt->bindParam(':id',$profileId);
+
+    $stmt = $pdo->prepare('UPDATE site_users SET profile_name = :biousername WHERE id = :id');
+    $stmt->bindValue(':biousername', $bioUsername, PDO::PARAM_STR);
+    $stmt->bindValue(':id', $profileId, PDO::PARAM_INT);
     $stmt->execute();
-    header('location: ../profilepage.php?bioupdated=sucessfully');
 
-
-  } catch (PDOException $e) {
-    echo 'connection failed'.$e->getMessage();
-  }
-
-}else{
-    header('location: ../profilepage.php');
+    $_SESSION['bio_username_success'] = 'Profile display name updated successfully.';
+    redirect_to('profilepage.php');
+} catch (PDOException $e) {
+    error_log('Profile display name update failed: ' . $e->getMessage());
+    $_SESSION['bio_username_errors'] = ['Unable to update display name right now. Please try again later.'];
+    redirect_to('profilepage.php');
 }
